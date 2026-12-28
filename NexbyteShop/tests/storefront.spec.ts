@@ -348,3 +348,38 @@ test('cotización suspendida por publicación pendiente o revisión distinta y r
   await page.click('[data-quote]');
   await expect.poll(() => messages.length).toBe(1);
 });
+
+test('destacado con título largo: texto, precio e imagen completos y sin superposición', async ({ page }) => {
+  const catalog = structuredClone(localCatalog);
+  const long = 'Audífonos Inalámbricos 4 en 1 Hi-Res Audio – Modelo BE-34 (BAIQIYA)';
+  catalog.featured = [{ ...catalog.featured[0], tag: 'Destacado', title: long, subtitle: 'Audífonos' }];
+  await page.route(firestoreRoute, route => respond(route, catalog));
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('#headline')).toHaveText(long);
+  await expect(page.locator('#heroPrice')).toBeVisible();
+  const box = await page.evaluate(() => {
+    const rect = (sel: string) => {
+      const r = document.querySelector(sel)!.getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    };
+    const title = document.querySelector('#headline') as HTMLElement;
+    return {
+      hero: rect('#hero'), title: rect('#headline'), media: rect('#feature'),
+      price: rect('#heroPrice'), button: rect('#see'),
+      titleClipped: title.scrollHeight > title.clientHeight + 2,
+      priceDisplay: getComputedStyle(document.querySelector('#heroPrice')!).display
+    };
+  });
+  expect(box.priceDisplay).not.toBe('none');
+  expect(box.titleClipped).toBe(false);
+  for (const r of [box.title, box.media, box.price, box.button]) {
+    expect(r.top).toBeGreaterThanOrEqual(box.hero.top - 1);
+    expect(r.bottom).toBeLessThanOrEqual(box.hero.bottom + 1);
+    expect(r.left).toBeGreaterThanOrEqual(box.hero.left - 1);
+    expect(r.right).toBeLessThanOrEqual(box.hero.right + 1);
+  }
+  const stacked = box.media.top >= box.title.bottom - 1 || box.title.top >= box.media.bottom - 1;
+  const sideBySide = box.media.left >= box.title.right - 1 || box.title.left >= box.media.right - 1;
+  expect(stacked || sideBySide).toBe(true);
+});
