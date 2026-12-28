@@ -1,0 +1,31 @@
+---
+import StoreLayout from '../layouts/StoreLayout.astro';
+import { Storefront } from '../components/Storefront';
+import { WhatsApp } from '../components/WhatsApp';
+import { contact } from '../utils/shop';
+import { storeInfo } from '../data/catalogo';
+
+const phone = '+' + storeInfo.phone.replace(/^(503)(\d{4})(\d{4})$/, '$1 $2 $3');
+---
+<StoreLayout>
+  <a class="skipLink" href="#main">Saltar al contenido</a>
+  <h1 class="sr-only">NexbyteShop · Accesorios tecnológicos en El Salvador</h1>
+  <noscript>Activa JavaScript para consultar el catálogo o contáctanos por WhatsApp.</noscript>
+  <Storefront client:load />
+  <footer>
+    <div class="wrap">
+      <div class="footerBody">
+        <a href="./" class="brand"><img src="/logo.svg" alt="" width="33" height="33" />NexbyteShop</a>
+        <div class="channels" id="channels">
+          <a data-contact href={contact} target="_blank" rel="noopener noreferrer"><WhatsApp />{phone}</a>
+          {Object.entries(storeInfo.social).map(([name, url]) => url.startsWith('https://') &&
+            <a href={url} target="_blank" rel="noopener noreferrer">{name}</a>)}
+        </div>
+      </div>
+      <div class="small">
+        <span>© 2026 NexbyteShop · El Salvador</span>
+      </div>
+    </div>
+  </footer>
+  <a class="float" target="_blank" rel="noopener noreferrer" data-contact href={contact} aria-label="Contactar por WhatsApp" title="Contactar por WhatsApp"><WhatsApp /></a>
+</StoreLayout>

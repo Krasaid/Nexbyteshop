@@ -1,0 +1,8 @@
+# Copia a .dev.vars (no se commitea) para desarrollo local del Worker.
+# ADMIN_UID: UID de Firebase Auth de la cuenta administradora (el mismo que en admins/{uid}).
+ADMIN_UID=SAq4pMfIkrN4kIcHcB1wlPraoaE3
+# ALLOWED_ORIGINS: lista exacta separada por comas; sin comodines. En producción:
+# https://nexbyteshop.web.app
+ALLOWED_ORIGINS=http://localhost:4321
+# SUBIDAS_POR_HORA: tope de POST+DELETE por uid cada hora (por defecto 60).
+SUBIDAS_POR_HORA=60

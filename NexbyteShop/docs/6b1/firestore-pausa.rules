@@ -1,0 +1,10 @@
+// Solo para el ensayo de mantenimiento. No incluir en la publicación normal.
+// Reemplazo completo durante la ventana autorizada, nunca un bloque añadido.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

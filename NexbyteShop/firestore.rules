@@ -1,0 +1,178 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+          ? get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('active', false) == true
+          : request.auth.token.get('admin', false) == true
+      );
+    }
+
+    function isAuditEntry(data) {
+      return data.keys().hasOnly(['action', 'entity', 'entityId', 'actorUid', 'createdAt'])
+        && data.keys().hasAll(['action', 'entity', 'entityId', 'actorUid', 'createdAt'])
+        && data.actorUid == request.auth.uid
+        && data.action is string && data.action.size() > 0 && data.action.size() <= 80
+        && data.entity in ['catalogs', 'categories', 'products', 'orders']
+        && data.entityId is string && data.entityId.size() > 0 && data.entityId.size() <= 120
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    match /admins/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
+    function movement() {
+      let op = request.resource.data.lastOperation;
+      return getAfter(/databases/$(database)/documents/movements/$(op)).data;
+    }
+
+    function validStock(id, before) {
+      let m = movement();
+      let stock = request.resource.data.stock;
+      let product = request.resource.data;
+      return product.id == id && product.active is bool
+        && product.price is int && product.price >= 0 && product.price <= 999999999
+        && product.minStock is int && product.minStock >= 0 && product.minStock <= 999999
+        && stock is int && stock >= 0 && stock <= 999999
+        && m.createdAt == request.time && m.actorUid == request.auth.uid
+        && m.changes[id].before == before && m.changes[id].after == stock;
+    }
+
+    function validOrder(id, from) {
+      let m = movement();
+      let next = request.resource.data;
+      return next.keys().hasOnly(['id', 'code', 'customerName', 'customerPhone', 'channel', 'status',
+          'items', 'total', 'notes', 'stockDeducted', 'createdAt', 'updatedAt', 'lastOperation'])
+        && next.items is list && next.items.size() > 0
+        && next.total is int && next.total >= 0 && next.total <= 999999999
+        && next.channel in ['whatsapp', 'tienda', 'otro']
+        && next.id == id && m.orderId == id && m.physicallyReceived == (next.status == 'devuelto')
+        && m.from == from && m.to == next.status
+        && m.createdAt == request.time && m.actorUid == request.auth.uid
+        && next.stockDeducted == (next.status in ['confirmado', 'entregado']);
+    }
+
+    function transition(from, to) {
+      return (from == 'pendiente' && to in ['confirmado', 'cancelado'])
+        || (from == 'confirmado' && to in ['entregado', 'cancelado'])
+        || (from == 'enviado' && to == 'entregado')
+        || (from == 'entregado' && to == 'devuelto');
+    }
+
+    function revision() {
+      return getAfter(/databases/$(database)/documents/sync/catalog).data.revision;
+    }
+
+    function publishedNow(data) {
+      let catalog = getAfter(/databases/$(database)/documents/catalogs/storefront).data;
+      return data.published == data.revision && catalog.revision == data.revision
+        && catalog.updatedAt == request.time;
+    }
+
+    function invalidated() {
+      return revision() == (exists(/databases/$(database)/documents/sync/catalog)
+        ? get(/databases/$(database)/documents/sync/catalog).data.revision + 1 : 1);
+    }
+
+    match /sync/catalog {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && (
+        (request.resource.data.revision == 1 && !('published' in request.resource.data))
+        || (request.resource.data.revision == 0 && publishedNow(request.resource.data))
+      );
+      allow update: if isAdmin() && (
+        (request.resource.data.revision == resource.data.revision + 1
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['revision', 'featured']))
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['published'])
+          && resource.data.get('published', -1) != resource.data.revision && publishedNow(request.resource.data))
+      );
+    }
+
+    // Solo se expone el número de revisión. El permiso se evalúa en cada lectura.
+    match /quotes/current {
+      function ready() {
+        let state = get(/databases/$(database)/documents/sync/catalog).data;
+        return resource.data.keys().hasOnly(['revision']) && resource.data.revision is int
+          && resource.data.revision >= 0 && state.published == state.revision
+          && resource.data.revision == state.revision;
+      }
+      allow get: if ready();
+      allow create, update: if isAdmin() && request.resource.data.keys().hasOnly(['revision'])
+        && request.resource.data.revision == revision()
+        && publishedNow(getAfter(/databases/$(database)/documents/sync/catalog).data);
+    }
+
+    match /catalogs/storefront {
+      allow get: if isAdmin() || (
+        resource.data.revision is int && resource.data.revision >= 0
+        && resource.data.revision == get(/databases/$(database)/documents/sync/catalog).data.published
+      );
+      allow create, update: if isAdmin() && request.resource.data.updatedAt == request.time
+        && request.resource.data.keys().hasOnly(['version', 'products', 'featured', 'categories', 'revision', 'updatedAt'])
+        && request.resource.data.version == 1 && request.resource.data.products is list
+        && request.resource.data.categories is list && request.resource.data.featured is list
+        && request.resource.data.revision == revision()
+        && getAfter(/databases/$(database)/documents/sync/catalog).data.published == revision()
+        && (resource == null || request.resource.data.revision > resource.data.get('revision', -1));
+    }
+
+    match /categories/{categoryId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && invalidated();
+      allow update: if isAdmin() && invalidated() && !resource.data.get('archived', false);
+    }
+
+    function categoryAvailable() {
+      let id = string(request.resource.data.category);
+      return getAfter(/databases/$(database)/documents/categories/$(id)).data.get('archived', false) == false;
+    }
+
+    match /products/{productId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && categoryAvailable() && validStock(productId, 0) && invalidated();
+      allow update: if isAdmin() && (request.resource.data.category == resource.data.category || categoryAvailable())
+        && validStock(productId, resource.data.stock) && invalidated()
+        && request.resource.data.updatedAt > resource.data.get('updatedAt', 0);
+    }
+
+    match /orders/{orderId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.status in ['pendiente', 'confirmado']
+        && validOrder(orderId, null);
+      allow update: if isAdmin() && validOrder(orderId, resource.data.status)
+        && transition(resource.data.status, request.resource.data.status)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'stockDeducted', 'lastOperation', 'updatedAt']);
+    }
+
+    match /movements/{operation} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['actorUid', 'createdAt', 'reason', 'changes', 'orderId', 'from', 'to', 'physicallyReceived'])
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.changes is map && request.resource.data.changes.size() > 0
+        && request.resource.data.reason in ['alta', 'confirmado', 'entregado', 'cancelado', 'devuelto',
+          'ajuste', 'edición', 'desactivar', 'alta producto']
+        && (request.resource.data.orderId == null
+          ? getAfter(/databases/$(database)/documents/products/$(request.resource.data.changes.keys()[0])).data.lastOperation == operation
+          : getAfter(/databases/$(database)/documents/orders/$(request.resource.data.orderId)).data.lastOperation == operation);
+      allow update, delete: if false;
+    }
+
+    // Auditoría append-only: solo un administrador crea entradas a su nombre y con la hora del servidor.
+    match /audit/{entryId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && isAuditEntry(request.resource.data);
+      allow update, delete: if false;
+    }
+  }
+}

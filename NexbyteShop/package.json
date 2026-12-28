@@ -1,0 +1,66 @@
+{
+  "name": "nexbyteshop",
+  "version": "1.0.0",
+  "description": "Tienda estática de NexbyteShop con Astro, React y Firebase.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.12.0 <25"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "postbuild": "node scripts/build-firebase-config.mjs",
+    "deploy": "npm run preflight && firebase deploy --project nexbyteshop-5e1a1 --config firebase.deploy.json --only hosting,firestore",
+    "test:worker": "node --test tests/worker-webp.test.mjs tests/worker-jwt.test.mjs tests/worker-delete.test.mjs",
+    "test:build-config": "node --test tests/build-config.test.mjs",
+    "build": "astro build",
+    "preview": "astro preview",
+    "typecheck": "astro check",
+    "verify": "node scripts/verificar.mjs",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-nexbyteshop \"node --test tests/rules.test.mjs\"",
+    "check": "npm run typecheck && node --test tests/domain.test.mjs && npm run test:catalog && npm run test:cms && npm run test:worker && npm run test:build-config && npm run build && npm run verify",
+    "emulator": "firebase emulators:start --only auth,firestore --project demo-nexbyteshop",
+    "seed:emulator": "firebase emulators:exec --only auth,firestore --project demo-nexbyteshop \"node scripts/seed-emulator.mjs\"",
+    "test:e2e": "playwright test",
+    "test:catalog": "node --test tests/catalog.test.mjs",
+    "test:cms": "node --test tests/cms.test.mjs",
+    "r2:check": "node scripts/r2.mjs check",
+    "r2:sync": "node scripts/r2.mjs sync",
+    "r2:upload": "node scripts/r2.mjs upload",
+    "test:integration": "firebase emulators:exec --only auth,firestore --project demo-nexbyteshop \"node tests/cms-emulator.mjs\"",
+    "firestore:local": "node scripts/firestore-ops.mjs",
+    "test:recovery": "firebase emulators:exec --only firestore --project demo-nexbyteshop \"node --test tests/firestore-ops.test.mjs\"",
+    "preflight": "node scripts/preflight.mjs",
+    "validate:release": "npm run check && npm run test:r2-local && npm run test:rules && npm run test:recovery && npm run test:e2e && npm run test:integration && npm run verify",
+    "test:r2-local": "npm --prefix workers/r2-upload test"
+  },
+  "dependencies": {
+    "@astrojs/react": "^7.1.11",
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@aws-sdk/s3-request-presigner": "^3.1197.0",
+    "astro": "^7.5.3",
+    "firebase": "^13.5.1",
+    "lucide-react": "^1",
+    "react": "^19",
+    "react-dom": "^19",
+    "zod": "^4.6.7",
+    "zustand": "^5"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@playwright/test": "1.66.0",
+    "@tailwindcss/vite": "^4",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "tailwindcss": "^4",
+    "typescript": "^5.9"
+  },
+  "overrides": {
+    "svgo": {
+      "css-select": "7.0.0",
+      "css-what": "8.1.0"
+    }
+  }
+}

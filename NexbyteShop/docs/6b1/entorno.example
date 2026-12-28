@@ -1,0 +1,8 @@
+# Copia privada .env.6b1.local, permisos 0600. Cargar en una subshell de Bash.
+# Indicar el origen HTTPS aprobado, sin /upload ni barra final.
+export PUBLIC_R2_UPLOAD_URL="${PUBLIC_R2_UPLOAD_URL:-}"
+export PUBLIC_R2_BASE=''
+export NEXBYTE_WORKER_ORIGIN="$PUBLIC_R2_UPLOAD_URL"
+export ALLOWED_ORIGINS='https://nexbyteshop.web.app'
+# Inyectar ADMIN_UID desde el gestor de secretos. Nunca usar prefijo PUBLIC_.
+export ADMIN_UID="${ADMIN_UID:-}"

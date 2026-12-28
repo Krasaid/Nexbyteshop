@@ -1,0 +1,15 @@
+{
+  "projects": {
+    "default": "nexbyteshop-5e1a1"
+  },
+  "targets": {
+    "nexbyteshop-5e1a1": {
+      "hosting": {
+        "tienda": [
+          "nexbyteshop"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}

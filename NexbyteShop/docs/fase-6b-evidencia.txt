@@ -1,0 +1,344 @@
+NexbyteShop · Fase 6B · Evidencias filtradas · 27 de diciembre 2026, El Salvador
+Firebase. Lecturas reales. Fechas de servicios en UTC.
+fecha "2026-12-28T02:09:11.441Z"
+/ {"http":200,"brand":true,"noindex":false,"csp":false,"hsts":true}
+/admin/ {"http":200,"brand":true,"noindex":true,"csp":false,"hsts":true}
+/__/firebase/init.json {"http":200,"project":"nexbyteshop-5e1a1","appMatches":true,"keyMatches":true}
+catálogo público {"http":200,"updateTime":"2026-12-27T17:26:43.849509Z","version":"1","fields":["featured","version","products","updatedAt","categories"],"categories":5,"featured":3,"products":10,"distinct":10,"stock":10,"minStock":10,"available":0,"integerPrices":10,"sameIdPrice":10,"remotePhotos":0}
+proyecto {"http":200,"id":"nexbyteshop-5e1a1","state":"ACTIVE","site":"nexbyteshop-5e1a1","numberMatches":true}
+app {"http":200,"app":true,"keyMatches":true,"domain":"nexbyteshop-5e1a1.firebaseapp.com"}
+hosting {"http":200,"site":"https://nexbyteshop.web.app","type":"USER_SITE"}
+release {"http":200,"time":"2026-12-25T04:06:38.133Z","type":"DEPLOY"}
+auth {"http":200,"email":true,"password":true,"anonymous":false,"authorized":false}
+firestore {"http":200,"type":"FIRESTORE_NATIVE","location":"nam5","edition":"STANDARD","pitr":"POINT_IN_TIME_RECOVERY_DISABLED"}
+rules {"http":200,"updated":"2026-12-25T02:59:13.741864Z"}
+ruleset {"http":200,"same":false,"gate":false}
+sync/catalog {"error":404}
+quotes/current {"error":404}
+
+categories 5 campos icon,id,name,order,updatedAt
+products 10 campos active,badge,category,desc,id,img,minStock,name,price,stock,updatedAt
+campos producto público badge,category,desc,id,img,minStock,name,price,stock
+proyección solo catálogo en memoria {"revision":0,"products":10,"categories":5}
+Auth nexbyteshop.web.app false
+Auth nexbyteshop.firebaseapp.com false
+Auth nexbyteshop-5e1a1.firebaseapp.com true
+Auth nexbyteshop-5e1a1.web.app true
+
+Preflight de la configuración disponible (sin valores de variables)
+
+> nexbyteshop@1.0.0 preflight
+> node scripts/preflight.mjs
+
+PUBLIC_R2_UPLOAD_URL requiere un origen comercial HTTPS aprobado para la CSP.
+ALLOWED_ORIGINS debe incluir la tienda y solo orígenes HTTPS exactos.
+Falta la lista ADMIN_UID del Worker o su formato es inválido.
+exit=1
+
+Instalaciones limpias de ambos paquetes con npm ci --offline --ignore-scripts --no-audit --no-fund
+Node 24.22.1, npm 11.19.1, Java 25, Firebase CLI 15.36.0.
+
+added 445 packages in 5s
+
+added 31 packages in 1s
+nexbyteshop@1.0.0 <copia>
+├─┬ @astrojs/react@7.1.11
+│ └── astro@7.5.3 deduped
+└─┬ astro@7.5.3
+  └─┬ svgo@4.1.0
+    ├─┬ css-select@7.0.0 overridden
+    │ ├── css-what@8.1.0 deduped
+    │ └── domutils@4.1.2
+    └── css-what@8.1.0 overridden
+
+nexbyteshop-r2-upload@ <copia>/workers/r2-upload
+└─┬ miniflare@5.20261217.1
+  └── workerd@1.20261217.1
+
+
+Prueba previa del Worker local. Diagnóstico en copia temporal con la configuración anterior.
+TypeError Invalid redirect value. Use "follow" or "manual". To use "error", enable the fetch_redirect_error compatibility flag.
+Resultado de carga previo 503. Corrección en el manifiesto local, comprobada en la suite siguiente.
+
+Preflight de ensayo con datos ficticios | código 0 | 140/140 más integración
+Orden de las auditorías de npm: proyecto principal y Worker, incluidas sus dependencias de desarrollo.
+found 0 vulnerabilities
+found 0 vulnerabilities
+- 0 errors
+- 0 warnings
+- 0 hints
+✔ localStorage: migra el formato anterior del carrito y descarta entradas inválidas (1.907872ms)
+✔ localStorage: acepta el formato con versión y rechaza cantidades o claves inválidas (1.900076ms)
+✔ localStorage: migrate favoritos, deduplica y descarta IDs desconocidos o de prototipo (0.765502ms)
+✔ imageRefSchema: solo acepta slugs locales, /img/<archivo>.webp, r2:(products|img)/ y https del host de R2 (0.820924ms)
+✔ imageOrigins: añade el host del Worker configurado y nunca orígenes http (0.224109ms)
+✔ resolveImage: resuelve referencias válidas y devuelve el respaldo local para las inválidas (0.21335ms)
+✔ parseCatalog rechaza imágenes fuera de la allowlist (3.741606ms)
+✔ sanitizeSearch: elimina correos y teléfonos y acota la longitud (0.478015ms)
+✔ quoteMessage conserva cada referencia y el total incluso al superar el límite del enlace (0.662941ms)
+✔ R2 solo admite orígenes HTTPS completos sin rutas, credenciales ni comodines (0.249673ms)
+✔ montos en USD usan centavos enteros y conservan dos decimales (0.110312ms)
+ℹ pass 11
+ℹ fail 0
+ℹ skipped 0
+> node --test tests/catalog.test.mjs
+✔ conserva el catálogo y permite publicar una lista vacía (5.271778ms)
+✔ rechaza versión desconocida (0.9323ms)
+✔ rechaza ID repetido (0.543539ms)
+✔ rechaza ID reservado (0.448389ms)
+✔ rechaza precio decimal (1.493657ms)
+✔ rechaza precio negativo (0.513691ms)
+✔ rechaza foto desconocida (0.382192ms)
+✔ rechaza categoría desconocida (0.384325ms)
+✔ rechaza icono desconocido (0.413484ms)
+✔ rechaza categoría duplicada (0.758963ms)
+✔ rechaza destacado huérfano (0.523522ms)
+✔ rechaza carrusel sin productos destacados (0.448465ms)
+✔ rechaza texto vacío (0.525737ms)
+ℹ pass 13
+ℹ fail 0
+ℹ skipped 0
+> node --test tests/cms.test.mjs
+✔ buildStorefrontCatalog filtra productos ocultos y conserva destacados válidos (4.539942ms)
+✔ buildStorefrontCatalog promueve un producto activo si no quedan destacados (0.361759ms)
+✔ computeStockAdjustments descuenta, restaura y rechaza stock insuficiente (0.451574ms)
+✔ orderSchema, computeOrderTotal y orderWhatsAppSummary validan pedidos completos (1.529088ms)
+✔ resolveImage y parseCatalog soportan claves locales, r2: y URLs https (1.683836ms)
+ℹ pass 5
+ℹ fail 0
+ℹ skipped 0
+> node --test tests/worker-webp.test.mjs tests/worker-jwt.test.mjs tests/worker-delete.test.mjs
+✔ DELETE sin token devuelve 401 y no borra nada (8.873351ms)
+✔ DELETE con uid no autorizado devuelve 403 y no borra nada (25.79065ms)
+✔ DELETE rechaza claves con traversal, prefijos o formato no permitidos (18.479089ms)
+✔ DELETE válido con admin devuelve 204 y borra la clave (5.244348ms)
+✔ preflight permite DELETE y falla cerrado si ALLOWED_ORIGINS está vacío (1.488206ms)
+✔ POST con origen no permitido devuelve 403 y sin Origin funciona para clientes scriptados (1.609233ms)
+✔ POST con Content-Length mayor a 2 MB + margen devuelve 413 antes de parsear (4.541005ms)
+✔ GET rechaza claves con traversal y fuerza image/webp (0.700172ms)
+✔ WebP real recorre subida, lectura, caché y rechazo de sobrescritura (15.923891ms)
+✔ WebP inválido no se guarda y un fallo del bucket es recuperable (4.775973ms)
+✔ un UID permitido y desactivado en Firestore no puede borrar imágenes (3.968514ms)
+✔ acepta un token vigente y devuelve su uid (6.702356ms)
+✔ acepta un token emitido hace 11 minutos (escenario /admin abierto) (1.443655ms)
+✔ rechaza iat en el futuro más allá del margen de 60 s (6.539641ms)
+✔ rechaza iat más antiguo que 3600 s + 60 s de margen (1.943617ms)
+✔ rechaza auth_time mayor de 24 h y lo acepta dentro del tope (2.52352ms)
+✔ rechaza exp vencido, aud/iss incorrectos y falta de auth_time (3.327005ms)
+✔ rechaza algoritmo, kid desconocido, firma alterada y formato inválido (2.675622ms)
+✔ parsea VP8, VP8L y VP8X con sus dimensiones (3.102012ms)
+✔ rechaza dimensiones por encima del tope (0.312675ms)
+✔ rechaza no-WebP, bytes truncados y firmas inválidas (0.324312ms)
+✔ POST /upload sin Content-Length devuelve 411 sin consumir el cuerpo (25.478286ms)
+ℹ pass 22
+ℹ fail 0
+ℹ skipped 0
+> node --test tests/build-config.test.mjs
+✔ hashea solo <script> en línea y excluye src y application/ld+json (1.59873ms)
+✔ une y deduplica hashes entre index.html y admin/index.html (1.139894ms)
+✔ generate falla con mensaje claro cuando falta dist/ (0.464058ms)
+✔ la CSP usa solo la lista explícita y el host R2 de public-hosts.mjs (0.64688ms)
+✔ findUnlistedHosts advierte de workers.dev/r2.dev hallados en dist sin añadirlos (0.329763ms)
+✔ la lista de orígenes de CSP descarta credenciales, rutas y directivas ajenas (0.15075ms)
+✔ Firebase exige una clave web en producción y aísla la integración local (83.986444ms)
+✔ la versión de SVGO instalada optimiza SVG con selectores y estilos (143.877055ms)
+✔ preflight rechaza destinos incorrectos, orígenes de desarrollo y secretos públicos (2.518003ms)
+ℹ pass 9
+ℹ fail 0
+ℹ skipped 0
+(!) Some chunks are larger than 500 kB after minification. Consider:
+Configuración de despliegue verificada: cabeceras base, CSP con 3 hash(es) y bloques firestore/emulators.
+> node --test test-local.mjs
+✔ el manifiesto del Worker conserva el destino y separa las credenciales (1.130765ms)
+✔ workerd y R2 locales validan CORS, sesión, revocación y ciclo WebP desechable (263.324461ms)
+ℹ pass 2
+ℹ fail 0
+ℹ skipped 0
+> firebase emulators:exec --only firestore --project demo-nexbyteshop "node --test tests/rules.test.mjs"
+✔ público: lee el catálogo pero no lee ni escribe auditoría (1848.09686ms)
+✔ usuario sin rol admin o admin desactivado no puede crear ni leer auditoría (139.013623ms)
+✔ admin: crea y lee entradas de auditoría válidas (97.549144ms)
+✔ admin: rechaza actorUid ajeno, campos extra, createdAt falso y valores fuera de rango (172.366056ms)
+✔ admin: auditoría es append-only (sin update ni delete) (79.76084ms)
+✔ publicación administrativa, lectura pública y aislamiento del inventario (576.206939ms)
+✔ dos cancelaciones simultáneas y otra repetida reponen una sola vez (278.078105ms)
+✔ dos pedidos compiten por la última unidad (201.784619ms)
+✔ doble clic y reintento desde otra sesión tras perder la respuesta (279.432849ms)
+✔ un faltante en una orden múltiple revierte todo (110.726299ms)
+✔ pendiente no descuenta, entrega no cancela y devolución física se aplica una vez (275.943568ms)
+✔ movimiento auténtico, inmutable y obligatorio para pedidos y productos (231.899599ms)
+✔ dos publicaciones concurrentes y una antigua tras otra revisión (230.447887ms)
+✔ fallo posterior al guardado permite reintentar solo publicación (270.1896ms)
+✔ ajuste manual auditable, sin saldos negativos ni ediciones obsoletas (136.94781ms)
+✔ varios productos se confirman juntos y se reponen juntos (149.991652ms)
+✔ la publicación inicial funciona si falta el documento público (130.82677ms)
+✔ desconectar después del commit y reintentar tras reconectar mantiene la clave (183.787429ms)
+✔ edición anterior a la venta no sobrescribe el descuento (115.408558ms)
+✔ alta de producto, reintento de ajuste y retirada conservan las existencias (273.599708ms)
+✔ la suma de líneas repetidas no permite saldos negativos (139.815114ms)
+✔ cancelar un pendiente sin descuento no aumenta stock (134.953532ms)
+✔ dos administradores guardan ventas distintas sin perder revisiones (183.24415ms)
+✔ una consulta pendiente no publica ni descuenta y confirmar dos veces descuenta una vez (181.098112ms)
+✔ las reglas bloquean la escritura directa del catálogo sin cerrar la revisión (150.048617ms)
+✔ revocar la cuenta bloquea aun con un token administrativo vigente (99.350051ms)
+✔ documento de administrador incompleto no da acceso (63.129052ms)
+✔ un visitante o usuario normal solo puede consultar el documento público (292.34417ms)
+✔ dos publicaciones de una revisión generan una sola entrada de auditoría (157.576726ms)
+✔ precios y revisiones coinciden con títulos automáticos, explícitos y retirados (763.556065ms)
+✔ categorías simultáneas conservan ambos nombres y el archivo no reutiliza IDs (1106.715326ms)
+✔ asignar y archivar simultáneamente no permite referencias huérfanas (198.207736ms)
+✔ alta guardada con publicación pendiente conserva catálogo y reintento único (267.857135ms)
+✔ el precio pendiente suspende la cotización incluso para el administrador y se recupera al publicar (238.808126ms)
+✔ no expone un catálogo legado sin revisión publicada durante la reversión (47.617708ms)
+ℹ pass 35
+ℹ fail 0
+ℹ skipped 0
+> firebase emulators:exec --only firestore --project demo-nexbyteshop "node --test tests/firestore-ops.test.mjs"
+✔ no acepta proyectos reales ni hosts alternativos (0.699469ms)
+✔ impide asumir inventario parcial, referencias dudosas o pedidos sin conciliar (24.583293ms)
+✔ respaldo, restauración, ensayo, migración y reversión exacta en emulador vacío (3189.588207ms)
+ℹ pass 3
+ℹ fail 0
+ℹ skipped 0
+  ✓   1 [escritorio] › tests/admin.spec.ts:206:1 › protección de Auth, login y acceso restringido (607ms)
+  ✓   2 [escritorio] › tests/storefront.spec.ts:32:1 › carrusel, detalle, búsqueda, categorías y orden (865ms)
+  ✓   3 [escritorio] › tests/admin.spec.ts:228:1 › flujo completo del CMS: productos, categorías, pedidos y stock sin desbordamiento (1.4s)
+  ✓   4 [escritorio] › tests/storefront.spec.ts:58:1 › favoritos, carrito persistente, cantidades y cotización (1.6s)
+  ✓   5 [escritorio] › tests/admin.spec.ts:317:1 › doble envío y publicación pendiente no duplican el pedido (546ms)
+  ✓   7 [escritorio] › tests/admin.spec.ts:335:1 › una entrega solo se repone al confirmar recepción física (658ms)
+  ✓   6 [escritorio] › tests/storefront.spec.ts:92:1 › recupera datos anteriores y respeta el máximo de 99 (728ms)
+  ✓   8 [escritorio] › tests/storefront.spec.ts:107:1 › Firebase Analytics inicializa y encola los seis eventos (708ms)
+  ✓   9 [móvil] › tests/admin.spec.ts:206:1 › protección de Auth, login y acceso restringido (593ms)
+  ✓  10 [escritorio] › tests/storefront.spec.ts:139:1 › cuadrícula adaptable sin desbordamiento (668ms)
+  ✓  12 [escritorio] › tests/storefront.spec.ts:150:1 › el carrito funciona aunque falten almacenamiento y Analytics (697ms)
+  ✓  11 [móvil] › tests/admin.spec.ts:228:1 › flujo completo del CMS: productos, categorías, pedidos y stock sin desbordamiento (1.3s)
+  ✓  13 [escritorio] › tests/storefront.spec.ts:168:1 › carga lenta, documento ausente, catálogo vacío y reintento (794ms)
+  ✓  14 [móvil] › tests/admin.spec.ts:317:1 › doble envío y publicación pendiente no duplican el pedido (567ms)
+  ✓  16 [móvil] › tests/admin.spec.ts:335:1 › una entrega solo se repone al confirmar recepción física (590ms)
+  ✓  15 [escritorio] › tests/storefront.spec.ts:193:1 › precio modificado exige revisar y cotizar otra vez (794ms)
+  ✓  17 [móvil] › tests/storefront.spec.ts:32:1 › carrusel, detalle, búsqueda, categorías y orden (706ms)
+  ✓  18 [escritorio] › tests/storefront.spec.ts:210:1 › bloquea cotización sin conexión y al agotarse el producto (808ms)
+  ✓  20 [escritorio] › tests/storefront.spec.ts:226:1 › rechaza documento con campos privados y falla sin conexión (616ms)
+  ✓  19 [móvil] › tests/storefront.spec.ts:58:1 › favoritos, carrito persistente, cantidades y cotización (1.2s)
+  ✓  21 [escritorio] › tests/storefront.spec.ts:237:1 › el tiempo de espera vence y una lectura tardía no reemplaza el reintento (844ms)
+  ✓  22 [móvil] › tests/storefront.spec.ts:92:1 › recupera datos anteriores y respeta el máximo de 99 (572ms)
+  ✓  24 [móvil] › tests/storefront.spec.ts:107:1 › Firebase Analytics inicializa y encola los seis eventos (626ms)
+  ✓  23 [escritorio] › tests/storefront.spec.ts:258:1 › un cambio de cantidad durante la lectura invalida la cotización en curso (805ms)
+  ✓  26 [escritorio] › tests/storefront.spec.ts:278:1 › acceso por teclado y encabezado estable al filtrar (456ms)
+  ✓  25 [móvil] › tests/storefront.spec.ts:139:1 › cuadrícula adaptable sin desbordamiento (837ms)
+  ✓  27 [escritorio] › tests/storefront.spec.ts:289:1 › imagen caída y producto agotado conservan la consulta sin permitir agregar (934ms)
+  ✓  28 [móvil] › tests/storefront.spec.ts:150:1 › el carrito funciona aunque falten almacenamiento y Analytics (804ms)
+  ✓  30 [móvil] › tests/storefront.spec.ts:168:1 › carga lenta, documento ausente, catálogo vacío y reintento (673ms)
+  ✓  29 [escritorio] › tests/storefront.spec.ts:307:1 › una cotización que excede el enlace permite copiar todo y no abre WhatsApp (909ms)
+  ✓  31 [móvil] › tests/storefront.spec.ts:193:1 › precio modificado exige revisar y cotizar otra vez (628ms)
+  ✓  32 [escritorio] › tests/storefront.spec.ts:329:1 › cotización suspendida por publicación pendiente o revisión distinta y recuperación (1.0s)
+  ✓  33 [móvil] › tests/storefront.spec.ts:210:1 › bloquea cotización sin conexión y al agotarse el producto (521ms)
+  ✓  34 [móvil] › tests/storefront.spec.ts:226:1 › rechaza documento con campos privados y falla sin conexión (417ms)
+  ✓  35 [móvil] › tests/storefront.spec.ts:237:1 › el tiempo de espera vence y una lectura tardía no reemplaza el reintento (461ms)
+  ✓  36 [móvil] › tests/storefront.spec.ts:258:1 › un cambio de cantidad durante la lectura invalida la cotización en curso (441ms)
+  ✓  37 [móvil] › tests/storefront.spec.ts:278:1 › acceso por teclado y encabezado estable al filtrar (260ms)
+  ✓  38 [móvil] › tests/storefront.spec.ts:289:1 › imagen caída y producto agotado conservan la consulta sin permitir agregar (449ms)
+  ✓  39 [móvil] › tests/storefront.spec.ts:307:1 › una cotización que excede el enlace permite copiar todo y no abre WhatsApp (603ms)
+  ✓  40 [móvil] › tests/storefront.spec.ts:329:1 › cotización suspendida por publicación pendiente o revisión distinta y recuperación (599ms)
+  40 passed (18.1s)
+> firebase emulators:exec --only auth,firestore --project demo-nexbyteshop "node tests/cms-emulator.mjs"
+Precio privado $22.00, público $19.99, cotización bloqueada. Tras sincronizar se exige revisión a $22.00.
+OK · Auth y Firestore locales, conversión WebP, subida simulada, publicación, revocación y lectura pública.
+Configuración de despliegue verificada: cabeceras base, CSP con 3 hash(es) y bloques firestore/emulators.
+Verificación local completada. No se ha desplegado ni validado el acceso remoto.
+
+SHA-256 de configuración, código, activos y pruebas comparados con la copia ensayada
+a8f8a686b246eb4502a1b25ced84c13b1dcfd15eb8496e24c2104c96ce727998  .firebaserc
+2184a935a00625ceda8a57ec6446c04eb2245ad73c224977fc8a34e5bf53fba2  astro.config.mjs
+38012fa2889720f0a53ddb723788bb148dc6de12caf8d1a1bb51d1248bd040cc  firebase.json
+68cbce1b063ebb2e19310d5aac6f951a5bb434656143bf7264ea31f8af5488ba  firebase.template.json
+ceb6bec5842eb3cef7606b8a6780d1f78afe975a3f32e551e85ca5a0526d6db3  firestore.rules
+aacfec099edea463cb6d58f6a540bc785de9f7e9fddfe444e39f65894afc5c04  package-lock.json
+e670df1154abeaec28ea8abc3ee89790410329389e933d7b4c598b96881e98a8  package.json
+522792da5e10abcf032a7f9e190e7c5d286a9ba3f988260b85ccde8a0e11de3d  playwright.config.ts
+5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57  public/OFL.txt
+5ca20607eb22a3630ef10fe5459ed71ace0fcd96921b6e48c792f4d933c935fe  public/img/product-0.webp
+330ad2376a4f3456497f5309cfaf62adde6bcdce682f35cc20d8fc8227feb376  public/img/product-1.webp
+cc0549b77853c12ff9d40decc4493b716d959231d9c98f9fdc4a46a9902b4cc1  public/img/product-2.webp
+abd283c4c4bc57a61b72898cb87480248d95be1cb820644808542abcd2a0d67f  public/img/product-3.webp
+0eab68e33903246abade4aec293e0cde5b0dab4bfab2d7cafb669f0338c83bb0  public/img/product-4.webp
+19d6ce09be8f4086dccda18049969310a3aeeeabcf26effb105f3514e046b7a0  public/img/product-5.webp
+b962d47b2a48992f1e2589b23cf730cb5e4de8a07687746c9eb68b957b0c8978  public/img/product-6.webp
+b26cd9d5d19b6fdbe33e0dcd066bf6e148a77ddee6ba1d16ab371995d1dfdea6  public/img/product-7.webp
+28d6f3368a93b3ed2efb2d3a549b3a018921ed8174ba541fe736bd361ac11b27  public/img/product-8.webp
+7e3364601c55b776904a3e22dbc81efeee5e4dcbba47f0fd18e11ca94bf5d6ad  public/img/pulse.webp
+d04c232dbb165c373f53ee5a997da11e27939a97b0991a3f135ed5c27778fa24  public/inter.woff2
+108d0f74185d34a522570e705b2a8527051334783b3ad7da49a05908d11a6a67  public/logo.svg
+a81bb3c93f70746e685d1b513b9f0bc2033b2058369d0e4065ccef15a3870a9a  scripts/build-env.mjs
+d3706efc69f1dec0dc0e734ff2483c62cbda209128492f6ca802271e28bea3ad  scripts/build-firebase-config.mjs
+ae14675373d8b0fa6af727ddb2291e792dbd3c684b87f72030ceb65db2992c47  scripts/catalog-migration.mjs
+dbde937957b1aa01b154c94269479af284101a83a079df2e0ca4f33bd58980b7  scripts/firestore-local.mjs
+28abae7f4313373dc65c6c7471867057dc640219c95f2ab477a90e01283ef393  scripts/firestore-ops.mjs
+a4cbca62e00345ff80a2e440ae32d156e7fe07c7bdc254082f0ac05d88d2d631  scripts/preflight.mjs
+fd0277f02a415b6e1179df98249cfa3d9e347de8500a89eac19865dcf96d3707  scripts/public-hosts.mjs
+d4a951aaa2999f70e775610644cf48e2088c1bd015df8cd705af82a3463671b6  scripts/r2.mjs
+36545e292fbbe8759421baa25b45fbfc18ba1c3826724a147f50640216f405f6  scripts/seed-emulator.mjs
+f220f104178977fa803353d6474f08378351e7518ae02f16d46ec3841c6f1ce9  scripts/verificar.mjs
+a5a2a4cbcd21ad0b1c6b79f75a3f93a8f4b5b2efd1a7f28a21d3cd76943eecb8  src/components/Catalog.tsx
+c94f58c0f07a141fcbe220fbefc6c3ea1ece81de82a7559c8e89c9d423fbe891  src/components/Header.tsx
+e798768a65c36ea204b3cb031dba2005ca36e46c98e12a1e291c600dd4bd88be  src/components/Hero.tsx
+d597ef025e104c464a635c19d5992e64aa7ade5c7b9e23d6733c54e699c16743  src/components/Panel.tsx
+1f44572998bc111781843964aa5b164db0c2999c8f0c56fd907d3df1e56c90c4  src/components/ProductImage.tsx
+0a710c63f9619de69a97cb1d3bdee4a96b7746f841a44b5de8933a36300bde81  src/components/Storefront.tsx
+ae2a133f42adc1f0e415043465707e501f462a7d9139342683000136f7fbd6f1  src/components/WhatsApp.tsx
+3ba92afc43c3fa6a8d4b8bf3293509c5b34b296b04e653ec9efb218d7b18cf65  src/components/admin/AdminApp.tsx
+c9706fef608b251927ce8ceb979500eed5195c70aae5c5a5fc3ac5813618a602  src/components/admin/AdminLogin.tsx
+ac0aedab18b15ee94d34b7f5f8960b6d7f939cd4e5aff4700cf2cbdc94cc04ae  src/components/admin/CategoriesScreen.tsx
+b3911d69bcac03c4820e00a9b61bdb4cbfffc434eab593130b228f57638253e3  src/components/admin/ImageField.tsx
+29f289ecf73f3b2d28fd5f5b94a65f6bea6307a51d4120bad3efcbd1793d2056  src/components/admin/OrdersScreen.tsx
+ffef9286dfc92c54a53bc3f6d93d474670694a4ac9e6ef273af311cd77ae9be5  src/components/admin/ProductsScreen.tsx
+9bf4996e53e633aa317dbf4ac4960d9bfe28740c9e384ea98cdc544752028d95  src/components/admin/StockScreen.tsx
+b9aa92c5afa966a4869db0e263c8c4f3e7a6eed24c395e053e5d34263993b323  src/components/admin/backend.ts
+46bc440294d87ba255afcf5c442c5ebc498521a344ec45cd13a0eedc49a1c00b  src/data/catalogo.ts
+610f44ee50608be9b3370f03262904dc1eb85366dcf00108497ddeb9b03ff7d4  src/data/schema.ts
+6352a2ef7c4f7034a203a31d6cbf8a66646921b6f9e7981a9da8bea62963538a  src/layouts/AdminLayout.astro
+0c2896320315038dfaf0246de3b0813baf1a4c893dbce654e592263c19d7b862  src/layouts/StoreLayout.astro
+7fb52d2458164032da90a644e45e53a59cab8d3e0bc3839acd55a0fc2732b02e  src/pages/admin.astro
+486c112af9558adce72894e13907426015034cb11e3727d9ea95faf8c25ce11a  src/pages/index.astro
+77e54056e291ef8b587716f819b952a714490ab88e19f65610c465b3f9741f12  src/pages/robots.txt.ts
+5e54b15272c8c59792fcd183daa1ce689b7c9c822d202077434a97096d5a4f95  src/pages/sitemap.xml.ts
+e3e19cdfc336bef05ccbd9831df2928eff235234e63eff50428979e81ad90825  src/services/adminFirebase.ts
+31643a7f242c811db28f29dd58d019f8cea6f2ea1adf0e2c512f6d77a482eaf2  src/services/analytics.ts
+e67e60a51a3c79fee1e8d666a5e4698a6b84b2b8a7fb701934475fb6e9d3c582  src/services/auth.ts
+07b488e1da7d240ccbc94e38b4070ee6431d9a25257ec8dd5e5bb34d86447281  src/services/catalog.ts
+55cb851d0f84e3d3a6dbeef51f7f8038d26714454161d87d9033478c94e5890b  src/services/categories.ts
+954fed3d6783acb16fc77dab8b4c8f0443886f906b1373dcee55c1a3e23e7ce7  src/services/cms-logic.ts
+c024ce368153be66ed0262c57d239dfc7291272f025df9fb0698d2fb6fd5c7c8  src/services/cms.ts
+52ce22c7879af13badc8c7ff2962259909f5dd373ff6d59eba929934e8f7e8c6  src/services/firebase.ts
+dfea9af9e8586623e6bbd75b754fcb92433c1d6ca69142557483c104948cd680  src/services/inventory.ts
+e6494829a815770e1192e01233fb62cca561523746aeca3d4205a6f4c901d8b6  src/services/publish.ts
+409f440209da708d82362a42525f8b062f7ef880f198a6ac315712d2f6a7d2f0  src/services/r2.ts
+39dd5ff83be77ff50d3a4f57597997f634b427d7fdc5364996e04578eb1ea003  src/services/transaction.ts
+090c43de08044a43239677f35266d41f9f5f842ba00da1f1119e123f0009f3d5  src/stores/shop.ts
+7ea72ac3e2b11d2314e42a971cb1ae5a0e90d6c8c4d098c3e5da42f4e9ff70cd  src/styles/admin.css
+3fde2ddb5dc1ac29055a0960ed9d2038a3f03597d336483736dbe9ad641332b4  src/styles/store.css
+186e2b5ab3418db12900e8adbb69dba738c97ee483a239e66977c01b8a0491e1  src/types/shop.ts
+fd7a1fb962f57154ea92c89bb5f57e4c837d12a522971a45530f4e32661c2047  src/utils/shop.ts
+622c44824c30e97f230282a31a45e4530ff6dfd0331873b2019d67929634fe1c  tests/admin.spec.ts
+368d53c4b05ac3497fff0984264768f6b3db3bdd601bb71dfdc67a0580989028  tests/build-config.test.mjs
+a3afb9913be4679920c411fd3a01f71f95ed174f415d6bdb86a3bb5eac03398e  tests/catalog.test.mjs
+1c8ddc495f80af17aea61b72cc360ad78478c1db23649c2062a3b55f8e7920c0  tests/cms-emulator.mjs
+08c0a318ccaba3928fe05c11ac5b70b9ca0c68815f99a641919b3ce5c21bdf1d  tests/cms.test.mjs
+7a5fe34fcd4781ddba730bd39aaa292c62fd8da3b84b706e3248565e01bcdc82  tests/domain.test.mjs
+6c087d084ee428beed36564d5cd81da2ef9a8ac15605a08ea6f84e025fbd5785  tests/firestore-ops.test.mjs
+4a32ad0dfe08d0d029199dbaa5ae0d3e24480bc6a9f0b200c11eb37ed8ded5bf  tests/helpers/catalog.ts
+0282ee83b1fbfc4416865e2c47f5c4613812d87e877d3fc50e0f902e1b611601  tests/helpers/jwt.mjs
+d487a288c2457dd28ee56422432db24dc691866999e1678dd5234f9328b733fa  tests/rules.test.mjs
+b8d727300c0f35acba416683912a3fd672fae6277a58b92df660cd8f76725565  tests/storefront.spec.ts
+3de211fb56ff7ed3d68a92fee8f4a95edba2c1d7dd447869999b1a2e3b17ec45  tests/worker-delete.test.mjs
+2d97881cba5c13818ff1756e38b8218ba2894781d1b44ddbd241a2874b91e34f  tests/worker-jwt.test.mjs
+4d0bf372203b795e14ffb1e89a6c72d375f1d9fdefc7b089402214f7a2a117ed  tests/worker-webp.test.mjs
+1d23350f3c6315465eb818f5bd80f5160cbd9f39b02b70f134da9260e3d17029  tsconfig.json
+ab46a5876789adf7ff0d4d7555b9ec920b7c8ef2ba6874050457948d28b5fc21  workers/r2-upload/package-lock.json
+a416642b65028c2c7ccaee86c18930b597a3512cd2837fcc2be34493c96ce746  workers/r2-upload/package.json
+1ace854da667cf8d37ca26c7537d67f209f8c4098ce0ff9230558a127b41d1a7  workers/r2-upload/src/auth.js
+1d2bd291e55b5874d7cd3c7b380bd12d8852f5c71e5b4e2b54ec61128984cf78  workers/r2-upload/src/index.js
+cdebabf682c2b085a1c4a3c20ec32480aa1fa563f8ff12912c20ebee227a4ae9  workers/r2-upload/src/webp.js
+5b9773461ea85e0fcb8b8df96c6aba92a6de1cc3c7e76be5cfa8724a56cde969  workers/r2-upload/test-local.mjs
+efe0361f5384eea1f6285f57b709ea6b7df9416a48ede6a48779ccf98df83a82  workers/r2-upload/tsconfig.json
+b65595ebd3284611eae5116debb2012c0ff745437253f774ffb06698d10f3820  workers/r2-upload/wrangler.jsonc

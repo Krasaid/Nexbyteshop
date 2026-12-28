@@ -1,0 +1,43 @@
+---
+import '../styles/store.css';
+
+const home = Astro.site!.href;
+const title = 'NexbyteShop | Accesorios tecnológicos en El Salvador';
+const description = 'Explora audífonos, cables USB, cargadores, bocinas y más accesorios. Arma tu carrito y pide una cotización por WhatsApp en El Salvador.';
+const website = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'NexbyteShop',
+  url: home,
+  inLanguage: 'es-SV'
+};
+---
+<!doctype html>
+<html lang="es-SV">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={home} />
+    <meta property="og:locale" content="es_SV" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={home} />
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(website)}></script>
+    <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
+    <link rel="icon" href="/logo.svg" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/inter.woff2" />
+  </head>
+  <body>
+    <svg aria-hidden="true" style="position:absolute;width:0;height:0">
+      <defs>
+        <filter id="cutout" color-interpolation-filters="sRGB">
+          <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -2 -4 -2 7.8 0" />
+        </filter>
+      </defs>
+    </svg>
+    <slot />
+  </body>
+</html>

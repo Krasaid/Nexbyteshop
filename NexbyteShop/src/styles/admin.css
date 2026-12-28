@@ -1,0 +1,45 @@
+@import "tailwindcss";
+@source "../components/admin";
+@source "../pages/admin.astro";
+@source "../layouts/AdminLayout.astro";
+
+@font-face {
+  font-family: Inter;
+  src: url(/inter.woff2) format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --ink: #131411;
+  --lime: #bdfa39;
+  --grey: #f5f5f5;
+  --line: #e5e6e3;
+  --muted: #656863;
+}
+
+body {
+  margin: 0;
+  background: #f7f8f6;
+  color: var(--ink);
+  font-family: Inter, Arial, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  font: inherit;
+  letter-spacing: inherit;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #517aec;
+  outline-offset: 2px;
+}

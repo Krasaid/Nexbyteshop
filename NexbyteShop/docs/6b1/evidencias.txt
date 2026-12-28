@@ -1,0 +1,246 @@
+Evidencias de 6B.1 · 27 de diciembre de 2026, El Salvador · lecturas Firebase en UTC
+Resultados filtrados. Sin credenciales ni datos privados de compradores.
+fecha "2026-12-28T02:19:54.485Z"
+catálogo público {"http":200,"updateTime":"2026-12-27T17:26:43.849509Z","version":"1","fields":["featured","products","version","updatedAt","categories"],"categories":5,"featured":3,"products":10,"distinct":10,"stock":10,"minStock":10,"available":0,"integerPrices":10,"sameIdPrice":10,"remotePhotos":0}
+target local ["nexbyteshop"]
+proyecto {"http":200,"id":"nexbyteshop-5e1a1","state":"ACTIVE","site":"nexbyteshop-5e1a1","numberMatches":true}
+app {"http":200,"app":true,"keyMatches":true,"domain":"nexbyteshop-5e1a1.firebaseapp.com"}
+hosting {"http":200,"site":"https://nexbyteshop.web.app","type":"USER_SITE"}
+release {"http":200,"time":"2026-12-25T04:06:38.133Z","type":"DEPLOY"}
+auth {"http":200,"email":true,"password":true,"anonymous":false,"authorized":{"nexbyteshop.web.app":false,"nexbyteshop.firebaseapp.com":false,"nexbyteshop-5e1a1.firebaseapp.com":true,"nexbyteshop-5e1a1.web.app":true}}
+firestore {"http":200,"type":"FIRESTORE_NATIVE","location":"nam5","edition":"STANDARD","pitr":"POINT_IN_TIME_RECOVERY_DISABLED"}
+rules {"http":200,"updated":"2026-12-25T02:59:13.741864Z"}
+ruleset {"http":200,"same":false,"gate":false}
+sync/catalog {"error":404}
+quotes/current {"error":404}
+
+Wrangler 4.177.0 (temporal) · whoami loggedIn=false · sin perfiles · bucket info requiere autenticación.
+Node 24.22.1 · npm ci --offline --ignore-scripts --no-fund --no-audit en ambas carpetas
+
+added 445 packages in 4s
+
+added 31 packages in 1s
+nexbyteshop@1.0.0 <copia>
+├─┬ @astrojs/react@7.1.11
+│ └── astro@7.5.3 deduped
+└─┬ astro@7.5.3
+  └─┬ svgo@4.1.0
+    ├─┬ css-select@7.0.0 overridden
+    │ ├── css-what@8.1.0 deduped
+    │ └── domutils@4.1.2
+    └── css-what@8.1.0 overridden
+
+nexbyteshop-r2-upload@ <copia>/workers/r2-upload
+└─┬ miniflare@5.20261217.1
+  └── workerd@1.20261217.1
+
+
+Preflight original
+
+> nexbyteshop@1.0.0 preflight
+> node scripts/preflight.mjs
+
+PUBLIC_R2_UPLOAD_URL requiere un origen comercial HTTPS aprobado para la CSP.
+ALLOWED_ORIGINS debe incluir la tienda y solo orígenes HTTPS exactos.
+Falta la lista ADMIN_UID del Worker o su formato es inválido.
+exit=1
+
+Preflight con entorno 6B.1
+
+> nexbyteshop@1.0.0 preflight
+> node scripts/preflight.mjs
+
+PUBLIC_R2_UPLOAD_URL requiere un origen comercial HTTPS aprobado para la CSP.
+Falta la lista ADMIN_UID del Worker o su formato es inválido.
+exit=1
+
+Ensayo adicional de pausa local (fuera del recuento de 140)
+visitante lecturas de catálogo, cotización e inventario denegadas. Escrituras de inventario y pedido denegadas.
+admin lecturas de catálogo, cotización e inventario denegadas. Escrituras de inventario y pedido denegadas.
+Pausa verificada. Sin alteración de los datos ficticios.
+
+Preflight de la copia aislada, salida 0. Auditorías de la raíz y Worker, en ese orden.
+found 0 vulnerabilities
+found 0 vulnerabilities
+- 0 errors
+- 0 warnings
+- 0 hints
+✔ localStorage: migra el formato anterior del carrito y descarta entradas inválidas (1.893023ms)
+✔ localStorage: acepta el formato con versión y rechaza cantidades o claves inválidas (1.954739ms)
+✔ localStorage: migrate favoritos, deduplica y descarta IDs desconocidos o de prototipo (0.790528ms)
+✔ imageRefSchema: solo acepta slugs locales, /img/<archivo>.webp, r2:(products|img)/ y https del host de R2 (0.808286ms)
+✔ imageOrigins: añade el host del Worker configurado y nunca orígenes http (0.222216ms)
+✔ resolveImage: resuelve referencias válidas y devuelve el respaldo local para las inválidas (0.215082ms)
+✔ parseCatalog rechaza imágenes fuera de la allowlist (3.71191ms)
+✔ sanitizeSearch: elimina correos y teléfonos y acota la longitud (0.478045ms)
+✔ quoteMessage conserva cada referencia y el total incluso al superar el límite del enlace (0.664158ms)
+✔ R2 solo admite orígenes HTTPS completos sin rutas, credenciales ni comodines (0.264683ms)
+✔ montos en USD usan centavos enteros y conservan dos decimales (0.112673ms)
+ℹ pass 11
+ℹ fail 0
+ℹ skipped 0
+> node --test tests/catalog.test.mjs
+✔ conserva el catálogo y permite publicar una lista vacía (5.443639ms)
+✔ rechaza versión desconocida (0.89213ms)
+✔ rechaza ID repetido (0.517332ms)
+✔ rechaza ID reservado (0.41937ms)
+✔ rechaza precio decimal (1.456913ms)
+✔ rechaza precio negativo (0.448124ms)
+✔ rechaza foto desconocida (0.324239ms)
+✔ rechaza categoría desconocida (0.311641ms)
+✔ rechaza icono desconocido (0.475961ms)
+✔ rechaza categoría duplicada (0.412321ms)
+✔ rechaza destacado huérfano (0.336862ms)
+✔ rechaza carrusel sin productos destacados (0.28697ms)
+✔ rechaza texto vacío (0.387471ms)
+ℹ pass 13
+ℹ fail 0
+ℹ skipped 0
+> node --test tests/cms.test.mjs
+✔ buildStorefrontCatalog filtra productos ocultos y conserva destacados válidos (4.343007ms)
+✔ buildStorefrontCatalog promueve un producto activo si no quedan destacados (0.354535ms)
+✔ computeStockAdjustments descuenta, restaura y rechaza stock insuficiente (0.421952ms)
+✔ orderSchema, computeOrderTotal y orderWhatsAppSummary validan pedidos completos (2.629568ms)
+✔ resolveImage y parseCatalog soportan claves locales, r2: y URLs https (1.235637ms)
+ℹ pass 5
+ℹ fail 0
+ℹ skipped 0
+> node --test tests/worker-webp.test.mjs tests/worker-jwt.test.mjs tests/worker-delete.test.mjs
+✔ DELETE sin token devuelve 401 y no borra nada (8.180356ms)
+✔ DELETE con uid no autorizado devuelve 403 y no borra nada (21.477362ms)
+✔ DELETE rechaza claves con traversal, prefijos o formato no permitidos (15.15573ms)
+✔ DELETE válido con admin devuelve 204 y borra la clave (4.309277ms)
+✔ preflight permite DELETE y falla cerrado si ALLOWED_ORIGINS está vacío (1.006704ms)
+✔ POST con origen no permitido devuelve 403 y sin Origin funciona para clientes scriptados (0.949198ms)
+✔ POST con Content-Length mayor a 2 MB + margen devuelve 413 antes de parsear (3.785097ms)
+✔ GET rechaza claves con traversal y fuerza image/webp (0.43286ms)
+✔ WebP real recorre subida, lectura, caché y rechazo de sobrescritura (14.60463ms)
+✔ WebP inválido no se guarda y un fallo del bucket es recuperable (4.132755ms)
+✔ un UID permitido y desactivado en Firestore no puede borrar imágenes (6.509922ms)
+✔ acepta un token vigente y devuelve su uid (13.829351ms)
+✔ acepta un token emitido hace 11 minutos (escenario /admin abierto) (4.108579ms)
+✔ rechaza iat en el futuro más allá del margen de 60 s (9.394359ms)
+✔ rechaza iat más antiguo que 3600 s + 60 s de margen (4.958967ms)
+✔ rechaza auth_time mayor de 24 h y lo acepta dentro del tope (5.418872ms)
+✔ rechaza exp vencido, aud/iss incorrectos y falta de auth_time (7.345696ms)
+✔ rechaza algoritmo, kid desconocido, firma alterada y formato inválido (4.485574ms)
+✔ parsea VP8, VP8L y VP8X con sus dimensiones (2.586581ms)
+✔ rechaza dimensiones por encima del tope (0.200223ms)
+✔ rechaza no-WebP, bytes truncados y firmas inválidas (0.175988ms)
+✔ POST /upload sin Content-Length devuelve 411 sin consumir el cuerpo (23.779159ms)
+ℹ pass 22
+ℹ fail 0
+ℹ skipped 0
+> node --test tests/build-config.test.mjs
+✔ hashea solo <script> en línea y excluye src y application/ld+json (1.768476ms)
+✔ une y deduplica hashes entre index.html y admin/index.html (1.229712ms)
+✔ generate falla con mensaje claro cuando falta dist/ (0.470006ms)
+✔ la CSP usa solo la lista explícita y el host R2 de public-hosts.mjs (0.67603ms)
+✔ findUnlistedHosts advierte de workers.dev/r2.dev hallados en dist sin añadirlos (0.345601ms)
+✔ la lista de orígenes de CSP descarta credenciales, rutas y directivas ajenas (0.161213ms)
+✔ Firebase exige una clave web en producción y aísla la integración local (84.21533ms)
+✔ la versión de SVGO instalada optimiza SVG con selectores y estilos (142.378151ms)
+✔ preflight rechaza destinos incorrectos, orígenes de desarrollo y secretos públicos (2.588339ms)
+ℹ pass 9
+ℹ fail 0
+ℹ skipped 0
+(!) Some chunks are larger than 500 kB after minification. Consider:
+Configuración de despliegue verificada: cabeceras base, CSP con 3 hash(es) y bloques firestore/emulators.
+> node --test test-local.mjs
+✔ el manifiesto del Worker conserva el destino y separa las credenciales (1.082038ms)
+✔ workerd y R2 locales validan CORS, sesión, revocación y ciclo WebP desechable (272.701925ms)
+ℹ pass 2
+ℹ fail 0
+ℹ skipped 0
+> firebase emulators:exec --only firestore --project demo-nexbyteshop "node --test tests/rules.test.mjs"
+✔ público: lee el catálogo pero no lee ni escribe auditoría (1972.171177ms)
+✔ usuario sin rol admin o admin desactivado no puede crear ni leer auditoría (139.849256ms)
+✔ admin: crea y lee entradas de auditoría válidas (86.714732ms)
+✔ admin: rechaza actorUid ajeno, campos extra, createdAt falso y valores fuera de rango (170.3351ms)
+✔ admin: auditoría es append-only (sin update ni delete) (79.110765ms)
+✔ publicación administrativa, lectura pública y aislamiento del inventario (556.398253ms)
+✔ dos cancelaciones simultáneas y otra repetida reponen una sola vez (279.493379ms)
+✔ dos pedidos compiten por la última unidad (191.482715ms)
+✔ doble clic y reintento desde otra sesión tras perder la respuesta (238.004663ms)
+✔ un faltante en una orden múltiple revierte todo (114.345202ms)
+✔ pendiente no descuenta, entrega no cancela y devolución física se aplica una vez (281.649383ms)
+✔ movimiento auténtico, inmutable y obligatorio para pedidos y productos (224.464141ms)
+✔ dos publicaciones concurrentes y una antigua tras otra revisión (258.041136ms)
+✔ fallo posterior al guardado permite reintentar solo publicación (301.4822ms)
+✔ ajuste manual auditable, sin saldos negativos ni ediciones obsoletas (152.927244ms)
+✔ varios productos se confirman juntos y se reponen juntos (149.603822ms)
+✔ la publicación inicial funciona si falta el documento público (153.214927ms)
+✔ desconectar después del commit y reintentar tras reconectar mantiene la clave (190.570594ms)
+✔ edición anterior a la venta no sobrescribe el descuento (112.675217ms)
+✔ alta de producto, reintento de ajuste y retirada conservan las existencias (268.608464ms)
+✔ la suma de líneas repetidas no permite saldos negativos (106.255216ms)
+✔ cancelar un pendiente sin descuento no aumenta stock (122.567702ms)
+✔ dos administradores guardan ventas distintas sin perder revisiones (194.104702ms)
+✔ una consulta pendiente no publica ni descuenta y confirmar dos veces descuenta una vez (176.994058ms)
+✔ las reglas bloquean la escritura directa del catálogo sin cerrar la revisión (138.944254ms)
+✔ revocar la cuenta bloquea aun con un token administrativo vigente (104.929668ms)
+✔ documento de administrador incompleto no da acceso (62.774132ms)
+✔ un visitante o usuario normal solo puede consultar el documento público (304.979572ms)
+✔ dos publicaciones de una revisión generan una sola entrada de auditoría (163.52532ms)
+✔ precios y revisiones coinciden con títulos automáticos, explícitos y retirados (798.804331ms)
+✔ categorías simultáneas conservan ambos nombres y el archivo no reutiliza IDs (990.780031ms)
+✔ asignar y archivar simultáneamente no permite referencias huérfanas (942.74368ms)
+✔ alta guardada con publicación pendiente conserva catálogo y reintento único (271.505573ms)
+✔ el precio pendiente suspende la cotización incluso para el administrador y se recupera al publicar (194.379072ms)
+✔ no expone un catálogo legado sin revisión publicada durante la reversión (41.879153ms)
+ℹ pass 35
+ℹ fail 0
+ℹ skipped 0
+> firebase emulators:exec --only firestore --project demo-nexbyteshop "node --test tests/firestore-ops.test.mjs"
+✔ no acepta proyectos reales ni hosts alternativos (0.697524ms)
+✔ impide asumir inventario parcial, referencias dudosas o pedidos sin conciliar (32.615601ms)
+✔ respaldo, restauración, ensayo, migración y reversión exacta en emulador vacío (3406.183066ms)
+ℹ pass 3
+ℹ fail 0
+ℹ skipped 0
+  ✓   1 [escritorio] › tests/admin.spec.ts:206:1 › protección de Auth, login y acceso restringido (569ms)
+  ✓   2 [escritorio] › tests/storefront.spec.ts:32:1 › carrusel, detalle, búsqueda, categorías y orden (753ms)
+  ✓   3 [escritorio] › tests/admin.spec.ts:228:1 › flujo completo del CMS: productos, categorías, pedidos y stock sin desbordamiento (1.4s)
+  ✓   4 [escritorio] › tests/storefront.spec.ts:58:1 › favoritos, carrito persistente, cantidades y cotización (1.5s)
+  ✓   5 [escritorio] › tests/admin.spec.ts:317:1 › doble envío y publicación pendiente no duplican el pedido (640ms)
+  ✓   6 [escritorio] › tests/storefront.spec.ts:92:1 › recupera datos anteriores y respeta el máximo de 99 (688ms)
+  ✓   7 [escritorio] › tests/admin.spec.ts:335:1 › una entrega solo se repone al confirmar recepción física (727ms)
+  ✓   8 [escritorio] › tests/storefront.spec.ts:107:1 › Firebase Analytics inicializa y encola los seis eventos (827ms)
+  ✓   9 [móvil] › tests/admin.spec.ts:206:1 › protección de Auth, login y acceso restringido (617ms)
+  ✓  10 [escritorio] › tests/storefront.spec.ts:139:1 › cuadrícula adaptable sin desbordamiento (701ms)
+  ✓  12 [escritorio] › tests/storefront.spec.ts:150:1 › el carrito funciona aunque falten almacenamiento y Analytics (732ms)
+  ✓  11 [móvil] › tests/admin.spec.ts:228:1 › flujo completo del CMS: productos, categorías, pedidos y stock sin desbordamiento (1.3s)
+  ✓  13 [escritorio] › tests/storefront.spec.ts:168:1 › carga lenta, documento ausente, catálogo vacío y reintento (727ms)
+  ✓  14 [móvil] › tests/admin.spec.ts:317:1 › doble envío y publicación pendiente no duplican el pedido (607ms)
+  ✓  15 [escritorio] › tests/storefront.spec.ts:193:1 › precio modificado exige revisar y cotizar otra vez (839ms)
+  ✓  16 [móvil] › tests/admin.spec.ts:335:1 › una entrega solo se repone al confirmar recepción física (612ms)
+  ✓  18 [móvil] › tests/storefront.spec.ts:32:1 › carrusel, detalle, búsqueda, categorías y orden (755ms)
+  ✓  17 [escritorio] › tests/storefront.spec.ts:210:1 › bloquea cotización sin conexión y al agotarse el producto (864ms)
+  ✓  20 [escritorio] › tests/storefront.spec.ts:226:1 › rechaza documento con campos privados y falla sin conexión (679ms)
+  ✓  19 [móvil] › tests/storefront.spec.ts:58:1 › favoritos, carrito persistente, cantidades y cotización (1.4s)
+  ✓  21 [escritorio] › tests/storefront.spec.ts:237:1 › el tiempo de espera vence y una lectura tardía no reemplaza el reintento (872ms)
+  ✓  22 [móvil] › tests/storefront.spec.ts:92:1 › recupera datos anteriores y respeta el máximo de 99 (602ms)
+  ✓  23 [escritorio] › tests/storefront.spec.ts:258:1 › un cambio de cantidad durante la lectura invalida la cotización en curso (918ms)
+  ✓  24 [móvil] › tests/storefront.spec.ts:107:1 › Firebase Analytics inicializa y encola los seis eventos (562ms)
+  ✓  25 [escritorio] › tests/storefront.spec.ts:278:1 › acceso por teclado y encabezado estable al filtrar (399ms)
+  ✓  26 [móvil] › tests/storefront.spec.ts:139:1 › cuadrícula adaptable sin desbordamiento (865ms)
+  ✓  27 [escritorio] › tests/storefront.spec.ts:289:1 › imagen caída y producto agotado conservan la consulta sin permitir agregar (792ms)
+  ✓  28 [móvil] › tests/storefront.spec.ts:150:1 › el carrito funciona aunque falten almacenamiento y Analytics (717ms)
+  ✓  29 [escritorio] › tests/storefront.spec.ts:307:1 › una cotización que excede el enlace permite copiar todo y no abre WhatsApp (904ms)
+  ✓  30 [móvil] › tests/storefront.spec.ts:168:1 › carga lenta, documento ausente, catálogo vacío y reintento (669ms)
+  ✓  32 [móvil] › tests/storefront.spec.ts:193:1 › precio modificado exige revisar y cotizar otra vez (603ms)
+  ✓  31 [escritorio] › tests/storefront.spec.ts:329:1 › cotización suspendida por publicación pendiente o revisión distinta y recuperación (1.1s)
+  ✓  33 [móvil] › tests/storefront.spec.ts:210:1 › bloquea cotización sin conexión y al agotarse el producto (491ms)
+  ✓  34 [móvil] › tests/storefront.spec.ts:226:1 › rechaza documento con campos privados y falla sin conexión (450ms)
+  ✓  35 [móvil] › tests/storefront.spec.ts:237:1 › el tiempo de espera vence y una lectura tardía no reemplaza el reintento (456ms)
+  ✓  36 [móvil] › tests/storefront.spec.ts:258:1 › un cambio de cantidad durante la lectura invalida la cotización en curso (414ms)
+  ✓  37 [móvil] › tests/storefront.spec.ts:278:1 › acceso por teclado y encabezado estable al filtrar (242ms)
+  ✓  38 [móvil] › tests/storefront.spec.ts:289:1 › imagen caída y producto agotado conservan la consulta sin permitir agregar (450ms)
+  ✓  39 [móvil] › tests/storefront.spec.ts:307:1 › una cotización que excede el enlace permite copiar todo y no abre WhatsApp (499ms)
+  ✓  40 [móvil] › tests/storefront.spec.ts:329:1 › cotización suspendida por publicación pendiente o revisión distinta y recuperación (613ms)
+  40 passed (18.2s)
+> firebase emulators:exec --only auth,firestore --project demo-nexbyteshop "node tests/cms-emulator.mjs"
+Precio privado $22.00, público $19.99, cotización bloqueada. Tras sincronizar se exige revisión a $22.00.
+OK · Auth y Firestore locales, conversión WebP, subida simulada, publicación, revocación y lectura pública.
+Configuración de despliegue verificada: cabeceras base, CSP con 3 hash(es) y bloques firestore/emulators.
+Verificación local completada. No se ha desplegado ni validado el acceso remoto.
