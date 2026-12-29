@@ -62,9 +62,16 @@ try {
     method: 'PATCH', headers, body: JSON.stringify({ fields: { name: { stringValue: 'Sin icono' } } })
   })).ok);
   await page.getByLabel('Editar Audífonos Air Mini').click();
-  await dialog.locator('input[type="number"]').first().fill('22.00');
+  await dialog.getByLabel('Compra (USD)').fill('7.25');
+  await dialog.getByLabel('Venta (USD) *').fill('22.00');
+  await expect(dialog).toContainText('$14.75');
   await dialog.getByRole('button', { name: 'Guardar producto' }).click();
   await expect(page.getByTestId('cms-toast')).toContainText('Publicación pendiente');
+  const privateProduct = await fetch(documents + '/products/air', { headers });
+  assert.ok(privateProduct.ok);
+  const { fields } = await privateProduct.json();
+  assert.equal(Number(fields.price.integerValue), 2200);
+  assert.equal(Number(fields.cost.integerValue), 725);
   const buyer = await browser.newPage();
   let sent = 0;
   await buyer.route('**/*', route => {
@@ -93,6 +100,12 @@ try {
   await expect(buyer.locator('#panel [role=alert]')).toContainText('Cambió');
   await expect(buyer.locator('.checkout strong')).toHaveText('$22.00');
   assert.equal(sent, 0);
+  const catalog = await fetch(documents + '/catalogs/storefront');
+  assert.ok(catalog.ok);
+  const publicAir = (await catalog.json()).fields.products.arrayValue.values
+    .map(item => item.mapValue.fields).find(item => item.id.stringValue === 'air');
+  assert.equal(Number(publicAir.price.integerValue), 2200);
+  assert.ok(!('cost' in publicAir) && !('stock' in publicAir));
   await buyer.close();
   console.log('Precio privado $22.00, público $19.99, cotización bloqueada. Tras sincronizar se exige revisión a $22.00.');
   const revoked = await fetch(documents + '/admins/' + uid, {
