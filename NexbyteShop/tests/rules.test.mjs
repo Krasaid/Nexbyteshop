@@ -594,3 +594,41 @@ test('un paquete archivado deja de bloquear la desactivación del producto', asy
   await saveInventory(db, 'admin-1', hidden, 'desactivar');
   assert.equal((await get(db, 'products/air')).active, false);
 });
+
+test('solo el administrador activo puede crear y modificar pedidos con su movimiento', async () => {
+  const admin = await inventory();
+  const blocked = [
+    [testEnv.unauthenticatedContext().firestore(), 'invitado'],
+    [testEnv.authenticatedContext('cliente').firestore(), 'cliente'],
+    [testEnv.authenticatedContext('admin-2', { admin: true }).firestore(), 'admin-2']
+  ];
+  const id = 'ord_permisos';
+  const initial = {
+    id, code: 'NB-PERMISOS', customerName: 'Demo', customerPhone: '00000000', notes: '',
+    channel: 'tienda', status: 'pendiente', items: [item()], total: 1999,
+    stockDeducted: false, createdAt: 1, updatedAt: 1
+  };
+  function write(db, uid, creating) {
+    const reason = creating ? 'alta' : 'cancelado';
+    const lastOperation = id + '_' + reason;
+    const batch = writeBatch(db);
+    const ref = doc(db, 'orders', id);
+    if (creating) batch.set(ref, { ...initial, lastOperation });
+    else batch.update(ref, { status: 'cancelado', updatedAt: 2, lastOperation });
+    batch.set(doc(db, 'movements', lastOperation), {
+      actorUid: uid, createdAt: serverTimestamp(), reason, changes: { air: { before: 1, after: 1 } },
+      orderId: id, from: creating ? null : 'pendiente', to: creating ? 'pendiente' : 'cancelado',
+      physicallyReceived: false
+    });
+    return batch.commit();
+  }
+  for (const creating of [true, false]) {
+    for (const [db, uid] of blocked) {
+      await assertFails(write(db, uid, creating));
+      await assertFails(getDoc(doc(db, 'orders', id)));
+    }
+    await assertSucceeds(write(admin, 'admin-1', creating));
+    assert.equal((await get(admin, 'orders/' + id)).status, creating ? 'pendiente' : 'cancelado');
+  }
+  assert.equal(await count(admin, 'movements'), 2);
+});
