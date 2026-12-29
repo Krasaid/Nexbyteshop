@@ -3,6 +3,8 @@ import type { Cart, CatalogData } from '../types/shop';
 import {
   CART_STORAGE_KEY,
   FAVORITES_STORAGE_KEY,
+  PACKAGE_CART_PREFIX,
+  packageCartId,
   parseStoredCart,
   parseStoredFavorites,
   storedCart,
@@ -23,7 +25,7 @@ interface Shop {
   toggle: (id: string) => void;
 }
 
-const emptyCatalog: CatalogData = { version: 1, categories: [], products: [], featured: [] };
+const emptyCatalog: CatalogData = { version: 1, categories: [], products: [], featured: [], packages: [] };
 
 // Mantener el formato anterior y permitir compras con almacenamiento bloqueado.
 function read(key: string): unknown {
@@ -43,10 +45,14 @@ function save(key: string, value: unknown) {
 }
 
 function keepKnown(catalog: CatalogData, cart: Cart, favorites: string[]) {
-  const known = new Set(catalog.products.map(product => product.id));
+  const known = new Set([
+    ...catalog.products.map(product => product.id),
+    ...catalog.packages.map(pkg => packageCartId(pkg.id))
+  ]);
+  const productIds = new Set(catalog.products.map(product => product.id));
   const nextCart: Cart = {};
   for (const [id, quantity] of Object.entries(cart)) if (known.has(id)) nextCart[id] = quantity;
-  return { cart: nextCart, favorites: favorites.filter(id => known.has(id)) };
+  return { cart: nextCart, favorites: favorites.filter(id => productIds.has(id)) };
 }
 
 export const useShop = create<Shop>(set => ({
@@ -79,7 +85,12 @@ export const useShop = create<Shop>(set => ({
   },
   change(id, quantity) {
     set(state => {
-      if (!state.catalog.products.some(product => product.id === id && (quantity === 0 || product.available))) return {};
+      const isPackage = id.startsWith(PACKAGE_CART_PREFIX);
+      const packageId = isPackage ? id.slice(PACKAGE_CART_PREFIX.length) : '';
+      const available = isPackage
+        ? state.catalog.packages.some(pkg => pkg.id === packageId && (quantity === 0 || pkg.active))
+        : state.catalog.products.some(product => product.id === id && (quantity === 0 || product.available));
+      if (!available) return {};
       if (!Number.isSafeInteger(quantity) || quantity < 0) return {};
       const cart = { ...state.cart };
       if (quantity > 0) cart[id] = Math.min(quantity, 99);

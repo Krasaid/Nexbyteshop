@@ -9,14 +9,20 @@ async function installMockBackend(page: Page) {
         | { status: 'authenticated'; user: { uid: string; email: string } },
       categories: [] as Array<{ id: number; name: string; icon: string; order: number; updatedAt: number }>,
       products: [] as Array<{
-        id: string; name: string; category: number; price: number; img: string;
+        id: string; name: string; category: number; price: number; cost?: number; img: string;
         badge?: string; desc: string; stock: number; minStock: number; active: boolean; updatedAt: number;
       }>,
       orders: [] as Array<{
         id: string; code: string; customerName: string; customerPhone: string;
         channel: string; status: string;
-        items: Array<{ productId: string; name: string; price: number; quantity: number }>;
+        items: Array<{ productId: string; name: string; price: number; quantity: number; packageId?: string; components?: Array<{ productId: string; quantity: number }> }>;
         total: number; notes: string; stockDeducted: boolean; createdAt: number; updatedAt: number;
+      }>,
+      packages: [] as Array<{
+        id: string; name: string; price: number; tagline: string; description: string;
+        img?: string; cta: 'contenido' | 'cotizar'; recommended: boolean;
+        items: Array<{ productId: string; quantity: number; suggestedResalePrice: number }>;
+        active: boolean; archived: boolean; updatedAt: number;
       }>,
       featured: [] as Array<{ id: string; tag: string; title: string; subtitle: string }>
     };
@@ -41,6 +47,7 @@ async function installMockBackend(page: Page) {
     const authListeners = new Set<(s: unknown) => void>();
     const catListeners = new Set<(d: unknown) => void>();
     const prodListeners = new Set<(d: unknown) => void>();
+    const pkgListeners = new Set<(d: unknown) => void>();
     const orderListeners = new Set<(d: unknown) => void>();
     const featListeners = new Set<(d: unknown) => void>();
 
@@ -48,6 +55,7 @@ async function installMockBackend(page: Page) {
       authListeners.forEach(fn => fn(state.session));
       catListeners.forEach(fn => fn([...state.categories].sort((a, b) => a.order - b.order)));
       prodListeners.forEach(fn => fn([...state.products].sort((a, b) => a.name.localeCompare(b.name, 'es'))));
+      pkgListeners.forEach(fn => fn([...state.packages].sort((a, b) => a.name.localeCompare(b.name, 'es'))));
       orderListeners.forEach(fn => fn([...state.orders].sort((a, b) => b.createdAt - a.createdAt)));
       featListeners.forEach(fn => fn([...state.featured]));
     };
@@ -85,6 +93,11 @@ async function installMockBackend(page: Page) {
         cb([...state.products]);
         return () => prodListeners.delete(cb);
       },
+      watchPackages(cb: (d: unknown) => void) {
+        pkgListeners.add(cb);
+        cb([...state.packages]);
+        return () => pkgListeners.delete(cb);
+      },
       watchOrders(cb: (d: unknown) => void) {
         orderListeners.add(cb);
         cb([...state.orders]);
@@ -109,9 +122,9 @@ async function installMockBackend(page: Page) {
         emit();
         return publication();
       },
-      async saveProduct(prod: (typeof state.products)[number], slide: (typeof state.featured)[number] | null) {
+      async saveProduct(prod: (typeof state.products)[number], slide?: (typeof state.featured)[number] | null) {
         state.products = [...state.products.filter(p => p.id !== prod.id), prod];
-        state.featured = state.featured.filter(f => f.id !== prod.id);
+        if (slide !== undefined) state.featured = state.featured.filter(f => f.id !== prod.id);
         if (slide && prod.active) state.featured.push(slide);
         emit();
         return publication();
@@ -127,17 +140,42 @@ async function installMockBackend(page: Page) {
         emit();
         return publication();
       },
+      async savePackage(pkg: (typeof state.packages)[number], create: boolean) {
+        const next = { ...pkg, archived: false, updatedAt: Math.max(Date.now(), pkg.updatedAt + 1) };
+        if (create && state.packages.some(p => p.id === pkg.id)) throw new Error('Ya existe ese paquete');
+        state.packages = [...state.packages.filter(p => p.id !== pkg.id), next];
+        emit();
+        return publication();
+      },
+      async archivePackage(id: string) {
+        state.packages = state.packages.map(p => p.id === id ? { ...p, archived: true, active: false } : p);
+        emit();
+        return publication();
+      },
       async createOrder(input: {
         customerName: string; customerPhone: string; channel: string; status: string;
-        items: Array<{ productId: string; name: string; price: number; quantity: number }>;
+        items: Array<{ productId: string; name: string; price: number; quantity: number; packageId?: string; components?: Array<{ productId: string; quantity: number }> }>;
         notes: string; operationId: string;
       }) {
         const shouldDeduct = input.status === 'confirmado';
         if (shouldDeduct) {
+          const demand = new Map<string, number>();
           for (const item of input.items) {
-            const p = state.products.find(x => x.id === item.productId);
-            if (!p || p.stock < item.quantity) throw new Error(`Stock insuficiente para ${item.name}`);
-            p.stock -= item.quantity;
+            if (item.packageId && item.components) {
+              for (const c of item.components) {
+                demand.set(c.productId, (demand.get(c.productId) ?? 0) + c.quantity * item.quantity);
+              }
+            } else {
+              demand.set(item.productId, (demand.get(item.productId) ?? 0) + item.quantity);
+            }
+          }
+          for (const [pid, qty] of demand) {
+            const p = state.products.find(x => x.id === pid);
+            if (!p || p.stock < qty) throw new Error(`Stock insuficiente para ${p?.name ?? pid}`);
+          }
+          for (const [pid, qty] of demand) {
+            const p = state.products.find(x => x.id === pid)!;
+            p.stock -= qty;
           }
         }
         const now = Date.now();
@@ -165,8 +203,15 @@ async function installMockBackend(page: Page) {
         const restore = ['devuelto', 'cancelado'].includes(status) && order.stockDeducted;
         if (restore) {
           for (const item of order.items) {
-            const p = state.products.find(x => x.id === item.productId);
-            if (p) p.stock += item.quantity;
+            if (item.packageId && item.components) {
+              for (const c of item.components) {
+                const p = state.products.find(x => x.id === c.productId);
+                if (p) p.stock += c.quantity * item.quantity;
+              }
+            } else {
+              const p = state.products.find(x => x.id === item.productId);
+              if (p) p.stock += item.quantity;
+            }
           }
         }
         state.orders = state.orders.map(o =>
@@ -238,9 +283,9 @@ test('flujo completo del CMS: productos, categorías, pedidos y stock sin desbor
   await page.getByTestId('new-product-btn').click();
   const dialog = page.getByRole('dialog');
   await dialog.locator('input').first().fill('Teclado Mecánico');
-  await dialog.locator('input[type="number"]').nth(0).fill('49.99');
-  await dialog.locator('input[type="number"]').nth(1).fill('6');
-  await dialog.locator('input[type="number"]').nth(2).fill('2');
+  await dialog.getByLabel(/Venta/).fill('49.99');
+  await dialog.getByLabel(/Stock actual/).fill('6');
+  await dialog.getByLabel(/Alerta de stock mínimo/).fill('2');
   await dialog.getByLabel(/Ruta o URL/).fill('https://pub-c517fc5f55eb4054aad141379087e6c8.r2.dev/teclado.webp');
   await dialog.locator('textarea').fill('Teclado compacto RGB.');
   await dialog.getByRole('button', { name: 'Guardar producto' }).click();
@@ -346,4 +391,109 @@ test('una entrega solo se repone al confirmar recepción física', async ({ page
   await expect(status).toBeDisabled();
   await page.click('[data-tab="stock"]');
   await expect(page.getByLabel('Stock de Audífonos Air Mini')).toHaveValue('10');
+});
+
+test('CMS Paquetes Emprendedores: crear, duplicar, margen privado, pedido, archivo y reposición', async ({ page }) => {
+  await page.fill('input[name="email"]', 'admin@nexbyteshop.com');
+  await page.fill('input[name="password"]', 'admin123');
+  await page.click('button[type="submit"]');
+
+  // Configurar costo interno privado en un producto
+  await page.getByRole('button', { name: 'Editar Audífonos Air Mini' }).click();
+  await page.getByRole('dialog').getByLabel(/Compra \(USD\)/).fill('6.00');
+  await page.getByRole('button', { name: 'Guardar producto' }).click();
+
+  // Abrir pestaña Paquetes Emprendedores
+  await page.click('[data-tab="packages"]');
+  await expect(page.locator('#cms-packages-heading')).toBeVisible();
+  await page.getByTestId('new-package-btn').click();
+  const modal = page.getByRole('dialog');
+  await modal.locator('input').first().fill('Emprendedor Pro');
+  await modal.locator('input[type="number"]').first().fill('35.00');
+  await modal.getByLabel(/Ruta o URL/).fill('https://pub-c517fc5f55eb4054aad141379087e6c8.r2.dev/products/pack.webp');
+  await modal.getByLabel('Componente 1', { exact: true }).selectOption('air');
+  await modal.getByLabel('Cantidad componente 1').fill('2');
+  await modal.getByLabel('Reventa sugerida componente 1').fill('12.00');
+  await modal.getByText('Marcar como recomendado').click();
+  await expect(page.getByTestId('package-modal-margin')).toContainText('$12.00');
+  await expect(page.getByTestId('package-modal-margin')).toContainText('$23.00');
+  await modal.getByRole('button', { name: 'Guardar paquete' }).click();
+  await expect(page.getByTestId('cms-package-emprendedor-pro')).toBeVisible();
+  await expect(page.getByTestId('cms-package-margin-emprendedor-pro')).toContainText('$23.00');
+
+  // Duplicar y desactivar
+  await page.getByRole('button', { name: 'Duplicar Emprendedor Pro' }).click();
+  await page.getByRole('button', { name: 'Guardar paquete' }).click();
+  await expect(page.getByTestId('cms-package-emprendedor-pro-copia')).toBeVisible();
+
+  // Crear pedido con el paquete (descuenta 2 unidades de `air`: 10 -> 8)
+  await page.click('[data-tab="orders"]');
+  await page.getByTestId('new-order-btn').click();
+  const orderDialog = page.getByRole('dialog');
+  await orderDialog.locator('input[placeholder="Ana López"]').fill('Lucía Pérez');
+  await orderDialog.locator('input[type="tel"]').fill('50371112222');
+  await orderDialog.locator('select').nth(1).selectOption('confirmado');
+  await orderDialog.locator('select').nth(2).selectOption('pkg:emprendedor-pro');
+  await orderDialog.getByRole('button', { name: 'Crear pedido' }).click();
+  await expect(page.locator('text=NB-TEST1')).toBeVisible();
+
+  await page.click('[data-tab="stock"]');
+  await expect(page.getByLabel('Stock de Audífonos Air Mini')).toHaveValue('8');
+
+  // Archivar el paquete y luego cancelar el pedido histórico: repone las 2 unidades (8 -> 10)
+  await page.click('[data-tab="packages"]');
+  page.once('dialog', d => d.accept());
+  await page.getByRole('button', { name: 'Archivar Emprendedor Pro', exact: true }).click();
+  await expect(page.getByTestId('cms-package-emprendedor-pro')).toHaveCount(0);
+
+  await page.click('[data-tab="orders"]');
+  await page.getByLabel('Estado de NB-TEST1').selectOption('cancelado');
+  await page.click('[data-tab="stock"]');
+  await expect(page.getByLabel('Stock de Audífonos Air Mini')).toHaveValue('10');
+
+  const overflow = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth
+  }));
+  expect(overflow.scroll).toBeLessThanOrEqual(overflow.client);
+});
+
+test('precios privados, margen y ganancia por unidad sin alterar el destacado', async ({ page }) => {
+  await page.fill('input[name="email"]', 'admin@nexbyteshop.com');
+  await page.fill('input[name="password"]', 'admin123');
+  await page.click('button[type="submit"]');
+  await page.click('[data-tab="pricing"]');
+  const row = page.getByRole('form', { name: 'Audífonos Air Mini' });
+  await expect(row.getByText('—')).toHaveCount(2);
+  await row.getByLabel(/Compra/).fill('7.25');
+  await row.getByLabel(/Venta/).fill('12.50');
+  await expect(row).toContainText('$5.25');
+  await expect(row).toContainText('42.00 %');
+  const search = page.getByRole('searchbox');
+  await search.fill('cable');
+  await expect(row).toBeHidden();
+  await search.clear();
+  await expect(row).toContainText('$5.25');
+  await row.getByRole('button', { name: 'Guardar' }).click();
+  await expect(row.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.click('[data-tab="products"]');
+  await expect(page.getByTestId('cms-product-air')).toContainText('Destacado');
+  await page.getByRole('button', { name: 'Editar Audífonos Air Mini' }).click();
+  const modal = page.getByRole('dialog');
+  await expect(modal.getByLabel(/Compra/)).toHaveValue('7.25');
+  await expect(modal.getByLabel(/Venta/)).toHaveValue('12.50');
+  await expect(modal).toContainText('$5.25');
+  await modal.getByLabel(/Venta/).fill('6');
+  await expect(modal).toContainText('−$1.25');
+  await modal.getByLabel(/Venta/).fill('0');
+  await expect(modal).toContainText('−$7.25');
+  await expect(modal.getByText('—')).toBeVisible();
+  await modal.getByRole('button', { name: 'Cancelar' }).click();
+  await page.click('[data-tab="pricing"]');
+  await row.getByLabel(/Compra/).fill('');
+  await row.getByRole('button', { name: 'Guardar' }).click();
+  await expect(row.getByText('—')).toHaveCount(2);
+  await page.click('[data-tab="products"]');
+  await expect(page.getByTestId('cms-product-air')).not.toContainText('Costo');
 });

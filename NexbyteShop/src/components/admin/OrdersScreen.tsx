@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { MessageCircle, Plus, Search, Trash2, X } from 'lucide-react';
-import { ORDER_CHANNELS, ORDER_STATUSES } from '../../data/schema';
-import { computeOrderTotal, orderWhatsAppSummary } from '../../services/cms-logic';
+import { ORDER_CHANNELS, ORDER_STATUSES, PACKAGE_CART_PREFIX, packageCartId } from '../../data/schema';
+import { computeOrderTotal, orderItemFromPackage, orderWhatsAppSummary } from '../../services/cms-logic';
 import { transitions } from '../../services/inventory';
 import type { AdminBackend } from './backend';
 import type {
+  CmsPackage,
   CmsProduct,
   Order,
   OrderChannel,
@@ -51,6 +52,7 @@ const CHANNEL_LABELS: Record<OrderChannel, string> = {
 interface OrdersScreenProps {
   orders: Order[];
   products: CmsProduct[];
+  packages?: CmsPackage[];
   onCreateOrder: AdminBackend['createOrder'];
   onChangeStatus: AdminBackend['updateOrderStatus'];
   onNotify: (message: string, isError?: boolean) => void;
@@ -59,6 +61,7 @@ interface OrdersScreenProps {
 export function OrdersScreen({
   orders,
   products,
+  packages = [],
   onCreateOrder,
   onChangeStatus,
   onNotify
@@ -111,15 +114,33 @@ export function OrdersScreen({
     setModalOpen(true);
   }
 
+  const activePackages = useMemo(
+    () => packages.filter(p => !p.archived && p.active && p.items.length > 0),
+    [packages]
+  );
+
   function addLine() {
     const used = new Set(items.map(i => i.productId));
     const next = products.find(p => p.active && !used.has(p.id)) ?? products.find(p => p.active);
-    if (!next) return;
-    setItems(prev => [...prev, { productId: next.id, name: next.name, price: next.price, quantity: 1 }]);
+    if (next) {
+      setItems(prev => [...prev, { productId: next.id, name: next.name, price: next.price, quantity: 1 }]);
+      return;
+    }
+    const pkg = activePackages[0];
+    if (pkg) setItems(prev => [...prev, orderItemFromPackage(pkg, 1)]);
   }
 
-  function updateLineProduct(index: number, productId: string) {
-    const prod = products.find(p => p.id === productId);
+  function updateLineProduct(index: number, selectionId: string) {
+    if (selectionId.startsWith(PACKAGE_CART_PREFIX)) {
+      const pkgId = selectionId.slice(PACKAGE_CART_PREFIX.length);
+      const pkg = activePackages.find(p => p.id === pkgId);
+      if (!pkg) return;
+      setItems(prev => prev.map((item, i) =>
+        i === index ? orderItemFromPackage(pkg, item.quantity) : item
+      ));
+      return;
+    }
+    const prod = products.find(p => p.id === selectionId);
     if (!prod) return;
     setItems(prev => prev.map((item, i) =>
       i === index ? { productId: prod.id, name: prod.name, price: prod.price, quantity: item.quantity } : item
@@ -297,9 +318,23 @@ export function OrdersScreen({
 
                 <ul className="text-xs text-[#656863] space-y-1 border-t border-[#e5e6e3] pt-3">
                   {order.items.map((item, idx) => (
-                    <li key={`${item.productId}-${idx}`} className="flex justify-between gap-2">
-                      <span>{item.quantity} × {item.name}</span>
-                      <span className="font-medium text-[#131411]">{money(item.price * item.quantity)}</span>
+                    <li key={`${item.productId}-${idx}`} className="space-y-0.5">
+                      <div className="flex justify-between gap-2">
+                        <span>
+                          {item.quantity} × {item.name}
+                          {item.packageId && (
+                            <span className="ml-1.5 px-1.5 py-0.5 rounded bg-[#f5f5f5] text-[10px] font-semibold text-[#131411]">
+                              Paquete
+                            </span>
+                          )}
+                        </span>
+                        <span className="font-medium text-[#131411]">{money(item.price * item.quantity)}</span>
+                      </div>
+                      {item.components && (
+                        <p className="text-[11px] text-[#656863] pl-3">
+                          Componentes: {item.components.map(c => `${c.quantity} × ${products.find(p => p.id === c.productId)?.name ?? c.productId}`).join(', ')}
+                        </p>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -414,11 +449,22 @@ export function OrdersScreen({
                         aria-label={`Producto línea ${idx + 1}`}
                         className="h-10 px-3 rounded-xl bg-[#f5f5f5] border border-[#e5e6e3] text-sm min-w-0"
                       >
-                        {products.filter(p => p.active).map(p => (
-                          <option key={p.id} value={p.id}>
-                            {p.name} ({money(p.price)} · Stock: {p.stock})
-                          </option>
-                        ))}
+                        <optgroup label="Productos">
+                          {products.filter(p => p.active).map(p => (
+                            <option key={p.id} value={p.id}>
+                              {p.name} ({money(p.price)} · Stock: {p.stock})
+                            </option>
+                          ))}
+                        </optgroup>
+                        {activePackages.length > 0 && (
+                          <optgroup label="Paquetes Emprendedores">
+                            {activePackages.map(pkg => (
+                              <option key={pkg.id} value={packageCartId(pkg.id)}>
+                                Paquete {pkg.name} ({money(pkg.price)})
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
                       </select>
                       <input
                         type="number"

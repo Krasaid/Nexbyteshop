@@ -6,8 +6,14 @@ import {
   buildStorefrontCatalog,
   computeOrderTotal,
   computeStockAdjustments,
-  orderWhatsAppSummary
+  expandOrderDemand,
+  orderItemFromPackage,
+  orderWhatsAppSummary,
+  packageMarginSummary,
+  parseUnitPrice,
+  productProfit
 } from '../src/services/cms-logic.ts';
+import { packages as illustrativePackages } from '../src/data/paquetes.ts';
 import { R2_PUBLIC_URL, resolveImage } from '../src/utils/shop.ts';
 
 const sampleCategories = localCatalog.categories.map((c, i) => ({
@@ -105,4 +111,78 @@ test('resolveImage y parseCatalog soportan claves locales, r2: y URLs https', ()
     ]
   }, new Set(localCatalog.products.map(p => p.img)));
   assert.equal(parsed.products[0].img, 'https://pub-c517fc5f55eb4054aad141379087e6c8.r2.dev/air.webp');
+});
+
+test('paquetes en pedidos conservan precio comercial ($35, $70, $35+$5) y agrupan inventario compartido', () => {
+  const pkg35 = illustrativePackages.find(p => p.id === 'emprendedor');
+  const pkg25 = illustrativePackages.find(p => p.id === 'inicial');
+  const onePkg = [orderItemFromPackage(pkg35, 1)];
+  assert.equal(computeOrderTotal(onePkg), 3500);
+
+  const twoPkgs = [orderItemFromPackage(pkg35, 2)];
+  assert.equal(computeOrderTotal(twoPkgs), 7000);
+
+  const pkgPlusProduct = [
+    orderItemFromPackage(pkg35, 1),
+    { productId: 'typec', name: 'Cable USB-A a USB-C', price: 500, quantity: 1 }
+  ];
+  assert.equal(computeOrderTotal(pkgPlusProduct), 4000);
+
+  // Dos paquetes y una línea individual comparten el producto `stand` (2 + 2 + 1 = 5).
+  const sharedItems = [
+    orderItemFromPackage(pkg35, 1),
+    orderItemFromPackage(pkg25, 1),
+    { productId: 'stand', name: 'Soporte para celular', price: 950, quantity: 1 }
+  ];
+  const demand = expandOrderDemand(sharedItems);
+  assert.equal(demand.get('stand'), 5);
+  assert.equal(demand.get('braid'), 5);
+  assert.equal(demand.get('typec'), 5);
+
+  const byId = new Map(sampleProducts.map(p => [p.id, { ...p, stock: 10 }]));
+  const deducted = computeStockAdjustments(byId, sharedItems, 'deduct');
+  assert.equal(deducted.get('stand'), 5);
+  const restored = computeStockAdjustments(byId, sharedItems, 'restore');
+  assert.equal(restored.get('stand'), 15);
+
+  const scarce = new Map(sampleProducts.map(p => [p.id, { ...p, stock: p.id === 'stand' ? 4 : 20 }]));
+  assert.throws(() => computeStockAdjustments(scarce, sharedItems, 'deduct'), /Stock insuficiente/);
+});
+
+test('costos y márgenes internos se calculan en CMS y nunca se publican en catalogs/storefront', () => {
+  const withCosts = sampleProducts.map(p => ({
+    ...p,
+    cost: p.id === 'braid' ? 200 : p.id === 'air' ? 500 : p.id === 'dual' ? 350 : 150
+  }));
+  const cmsPkg = {
+    ...illustrativePackages.find(p => p.id === 'emprendedor'),
+    archived: false
+  };
+  const byId = new Map(withCosts.map(p => [p.id, p]));
+  const summary = packageMarginSummary(cmsPkg, byId);
+  // 5*200 + 3*500 + 3*350 + 2*150 = 1000 + 1500 + 1050 + 300 = 3850
+  assert.equal(summary.totalCost, 3850);
+  assert.equal(summary.marginCents, -350);
+  assert.equal(summary.availableBundles, 2); // stock 10 / 5 cables = 2
+
+  const archivedPkg = { ...illustrativePackages.find(p => p.id === 'inicial'), archived: true, active: false };
+  const published = buildStorefrontCatalog(sampleCategories, withCosts, localCatalog.featured, [cmsPkg, archivedPkg]);
+  assert.equal(published.packages.length, 1);
+  assert.equal(published.packages[0].id, 'emprendedor');
+  for (const item of published.packages[0].items) {
+    assert.equal(item.suggestedResalePrice, byId.get(item.productId).price);
+  }
+  assert.equal(cmsPkg.items[0].suggestedResalePrice, 300);
+  assert.ok(published.products.every(p => !('cost' in p) && !('stock' in p) && !('minStock' in p)));
+  assert.ok(published.packages.every(p => !('archived' in p) && !('cost' in p) && !('marginCents' in p)));
+});
+
+test('precios en centavos y margen sobre venta, incluidos costo cero y pérdida', () => {
+  for (const invalid of ['', '-1', '2.991', '1e3', '10000000']) assert.equal(parseUnitPrice(invalid), undefined);
+  assert.equal(parseUnitPrice('0'), 0);
+  assert.equal(parseUnitPrice('9.99'), 999);
+  assert.deepEqual(productProfit(1250, 725), { profit: 525, margin: 42 });
+  assert.deepEqual(productProfit(500, 600), { profit: -100, margin: -20 });
+  assert.deepEqual(productProfit(500, 0), { profit: 500, margin: 100 });
+  assert.deepEqual(productProfit(0, 500), { profit: -500, margin: null });
 });

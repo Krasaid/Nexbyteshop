@@ -1,6 +1,6 @@
 import { storeInfo } from '../data/catalogo.ts';
-import { imageBase, uploadOrigin, isAllowedImageRef, R2_PUBLIC_ORIGIN } from '../data/schema.ts';
-import type { Cart, CartLine, Category, Product } from '../types/shop.ts';
+import { imageBase, packageCartId, uploadOrigin, isAllowedImageRef, R2_PUBLIC_ORIGIN } from '../data/schema.ts';
+import type { Cart, CartLine, Category, Product, PublicPackage } from '../types/shop.ts';
 
 export { R2_PUBLIC_ORIGIN as R2_PUBLIC_URL };
 
@@ -25,11 +25,48 @@ export const money = (cents: number) => '$' + dollars(cents).toFixed(2);
 export const chat = (message: string) => 'https://wa.me/' + storeInfo.phone + '?text=' + encodeURIComponent(message);
 export const contact = chat('¡Hola, NexbyteShop! Me gustaría consultar sobre sus productos.');
 
-export function cartLines(cart: Cart, products: Product[]): CartLine[] {
+// Vista de producto para mostrar un paquete en el carrito con su precio comercial.
+// Los componentes solo se usan para descontar inventario al confirmar el pedido.
+export function packageProduct(pkg: PublicPackage): Product {
+  return {
+    id: packageCartId(pkg.id),
+    name: 'Paquete ' + pkg.name,
+    category: 0,
+    price: pkg.price,
+    img: pkg.img ?? 'product-0',
+    desc: pkg.description,
+    available: pkg.active
+  };
+}
+
+export function cartDemand(lines: CartLine[]): Map<string, number> {
+  const demand = new Map<string, number>();
+  for (const line of lines) {
+    if (line.package) {
+      for (const item of line.package.items) {
+        demand.set(item.productId, (demand.get(item.productId) ?? 0) + item.quantity * line.quantity);
+      }
+    } else {
+      demand.set(line.product.id, (demand.get(line.product.id) ?? 0) + line.quantity);
+    }
+  }
+  return demand;
+}
+
+export function cartLines(cart: Cart, products: Product[], packages: PublicPackage[] = []): CartLine[] {
   const byId = new Map(products.map(p => [p.id, p]));
-  return Object.entries(cart).flatMap(([id, quantity]) => {
+  const byPackageId = new Map(packages.map(pkg => [packageCartId(pkg.id), pkg]));
+  const lines = Object.entries(cart).flatMap(([id, quantity]): CartLine[] => {
+    const pkg = byPackageId.get(id);
+    if (pkg) return [{ product: packageProduct(pkg), quantity, package: pkg }];
     const product = byId.get(id);
     return product ? [{ product, quantity }] : [];
+  });
+  return lines.map(line => {
+    if (!line.package) return line;
+    const available = line.package.active
+      && line.package.items.every(item => byId.get(item.productId)?.available === true);
+    return available ? line : { ...line, product: { ...line.product, available: false } };
   });
 }
 

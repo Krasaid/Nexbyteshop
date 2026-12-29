@@ -1,20 +1,23 @@
 import { loginAdmin, logoutAdmin, subscribeAdminAuth, type AdminSession } from '../../services/auth';
 import {
+  archivePackageById,
   createOrder,
   deleteCategory,
   deactivateProduct,
   publishStorefrontCatalog,
   saveCategory,
+  savePackage,
   saveProduct,
   updateOrderStatus,
   updateProductStock,
   watchCategories,
   watchFeaturedSlides,
-  watchPending,
   watchOrders,
+  watchPackages,
+  watchPending,
   watchProducts
 } from '../../services/cms';
-import type { CmsCategory, CmsProduct, Featured, Order } from '../../types/shop';
+import type { CmsCategory, CmsPackage, CmsProduct, Featured, Order } from '../../types/shop';
 
 export interface AdminBackend {
   subscribeAuth: (onChange: (session: AdminSession) => void) => () => void;
@@ -22,6 +25,7 @@ export interface AdminBackend {
   logout: () => Promise<void>;
   watchCategories: (onData: (items: CmsCategory[]) => void, onError: (err: Error) => void) => () => void;
   watchProducts: (onData: (items: CmsProduct[]) => void, onError: (err: Error) => void) => () => void;
+  watchPackages: (onData: (items: CmsPackage[]) => void, onError: (err: Error) => void) => () => void;
   watchOrders: (onData: (items: Order[]) => void, onError: (err: Error) => void) => () => void;
   watchFeaturedSlides: (onData: (items: Featured[]) => void, onError: (err: Error) => void) => () => void;
   watchPending: typeof watchPending;
@@ -31,6 +35,8 @@ export interface AdminBackend {
   saveProduct: typeof saveProduct;
   deactivateProduct: typeof deactivateProduct;
   updateStock: typeof updateProductStock;
+  savePackage: typeof savePackage;
+  archivePackage: typeof archivePackageById;
   createOrder: typeof createOrder;
   updateOrderStatus: typeof updateOrderStatus;
 }
@@ -41,6 +47,7 @@ export const firebaseAdminBackend: AdminBackend = {
   logout: logoutAdmin,
   watchCategories,
   watchProducts,
+  watchPackages,
   watchPending,
   watchOrders,
   watchFeaturedSlides,
@@ -50,6 +57,8 @@ export const firebaseAdminBackend: AdminBackend = {
   saveProduct,
   deactivateProduct,
   updateStock: updateProductStock,
+  savePackage,
+  archivePackage: archivePackageById,
   createOrder,
   updateOrderStatus
 };

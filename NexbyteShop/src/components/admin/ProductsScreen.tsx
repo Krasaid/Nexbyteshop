@@ -1,8 +1,9 @@
 import { useMemo, useState, type SyntheticEvent } from 'react';
 import { Edit3, EyeOff, Plus, Search, Sparkles, X } from 'lucide-react';
 import type { CmsCategory, CmsProduct, Featured } from '../../types/shop';
-import { CENTS_PER_DOLLAR, categoryName, dollars, money, normalize, resolveImage, slugify } from '../../utils/shop';
-import { featuredTitle } from '../../services/cms-logic';
+import { categoryName, money, normalize, resolveImage, slugify } from '../../utils/shop';
+import { featuredTitle, parseUnitPrice, resolveProductCost } from '../../services/cms-logic';
+import { PriceFields, priceFields } from './PricingScreen';
 import { ImageField } from './ImageField';
 
 interface ProductsScreenProps {
@@ -21,6 +22,7 @@ interface ProductFormState {
   name: string;
   category: number;
   priceDollars: string;
+  costDollars: string;
   img: string;
   badge: string;
   desc: string;
@@ -41,6 +43,7 @@ function emptyForm(categories: CmsCategory[]): ProductFormState {
     name: '',
     category: categories[0]?.id ?? 1,
     priceDollars: '0.00',
+    costDollars: '',
     img: 'product-0',
     badge: '',
     desc: '',
@@ -61,7 +64,7 @@ function toFormState(product: CmsProduct, slide?: Featured): ProductFormState {
     id: product.id,
     name: product.name,
     category: product.category,
-    priceDollars: dollars(product.price).toFixed(2),
+    ...priceFields(product),
     img: product.img,
     badge: product.badge ?? '',
     desc: product.desc,
@@ -108,8 +111,8 @@ export function ProductsScreen({
     if (!form || uploading || saving) return;
 
     const id = form.isNew ? (form.id.trim() || slugify(form.name)) : form.id;
-    const priceNum = Number(form.priceDollars);
-    const price = Math.round(priceNum * CENTS_PER_DOLLAR);
+    const price = parseUnitPrice(form.priceDollars);
+    const cost = parseUnitPrice(form.costDollars);
     const stock = Number(form.stock);
     const minStock = Number(form.minStock);
 
@@ -121,8 +124,12 @@ export function ProductsScreen({
       onNotify(`Ya existe un producto con el ID "${id}".`, true);
       return;
     }
-    if (!Number.isFinite(priceNum) || price < 0) {
+    if (price === undefined) {
       onNotify('Ingresa un precio válido en dólares.', true);
+      return;
+    }
+    if (form.costDollars && cost === undefined) {
+      onNotify('Ingresa un costo interno válido en dólares.', true);
       return;
     }
     if (!Number.isInteger(stock) || stock < 0 || !Number.isInteger(minStock) || minStock < 0) {
@@ -135,6 +142,7 @@ export function ProductsScreen({
       name: form.name.trim(),
       category: Number(form.category),
       price,
+      ...(cost !== undefined ? { cost } : {}),
       img: form.img.trim(),
       desc: form.desc.trim(),
       stock,
@@ -274,8 +282,13 @@ export function ProductsScreen({
                 <p className="text-xs text-[#656863] line-clamp-2 flex-1">{product.desc}</p>
 
                 <div className="flex items-center justify-between pt-2 border-t border-[#e5e6e3]">
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <strong className="text-base font-bold text-[#131411]">{money(product.price)}</strong>
+                    {resolveProductCost(product) !== undefined && (
+                      <span className="text-[11px] font-medium text-[#656863]">
+                        Costo: {money(resolveProductCost(product)!)}
+                      </span>
+                    )}
                     <span
                       className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
                         product.stock === 0
@@ -382,18 +395,11 @@ export function ProductsScreen({
                   </select>
                 </label>
 
-                <label className="block space-y-1">
-                  <span className="text-xs font-semibold text-[#131411]">Precio (USD) *</span>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    required
-                    value={form.priceDollars}
-                    onChange={e => setForm(prev => prev ? { ...prev, priceDollars: e.target.value } : null)}
-                    className="w-full h-10 px-3 rounded-xl bg-[#f5f5f5] border border-[#e5e6e3] text-sm"
-                  />
-                </label>
+                <fieldset className="sm:col-span-2 min-w-0 rounded-2xl border border-[#e5e6e3] p-3">
+                  <legend className="px-1 text-sm font-semibold">Precios y ganancias por unidad</legend>
+                  <PriceFields values={form} onChange={patch => setForm(prev => prev ? { ...prev, ...patch } : null)} />
+                  <p className="mt-2 text-xs text-[#656863]">Solo se publica el precio de venta. El margen se calcula sobre la venta.</p>
+                </fieldset>
 
                 <label className="block space-y-1">
                   <span className="text-xs font-semibold text-[#131411]">Stock actual *</span>
@@ -441,7 +447,7 @@ export function ProductsScreen({
                     className="w-full h-10 px-3 rounded-xl bg-[#f5f5f5] border border-[#e5e6e3] text-sm"
                   />
                 </label>
-                <div className="flex flex-wrap items-center gap-4 pt-5">
+                <div className="sm:col-span-2 flex flex-wrap items-center gap-4 pt-1">
                   <label className="inline-flex items-center gap-2 text-sm font-medium cursor-pointer">
                     <input
                       type="checkbox"

@@ -1,15 +1,71 @@
-import { catalogSchema } from '../data/schema.ts';
+import { catalogSchema, packageCartId, publicPackageSchema } from '../data/schema.ts';
 import type {
   CatalogData,
   Category,
   CmsCategory,
+  CmsPackage,
   CmsProduct,
   Featured,
   Order,
   OrderItem,
-  Product
+  Product,
+  PublicPackage
 } from '../types/shop.ts';
 import { categoryName, money } from '../utils/shop.ts';
+
+export interface PackageMarginSummary {
+  totalCost: number;
+  missingCostCount: number;
+  marginCents: number;
+  marginPercent: number;
+  resaleTotal: number;
+  availableBundles: number | null;
+}
+
+export function parseUnitPrice(value: string): number | undefined {
+  if (!/^\d+(?:\.\d{1,2})?$/.test(value)) return undefined;
+  const cents = Math.round(Number(value) * 100);
+  return cents <= 999_999_999 ? cents : undefined;
+}
+
+export function productProfit(price: number, cost: number) {
+  const profit = price - cost;
+  return { profit, margin: price === 0 ? null : profit * 100 / price };
+}
+
+export function resolveProductCost(product: Pick<CmsProduct, 'name' | 'cost'>): number | undefined {
+  return product.cost;
+}
+
+export function packageMarginSummary(
+  pkg: Pick<CmsPackage, 'price' | 'items'>,
+  productsById: ReadonlyMap<string, Pick<CmsProduct, 'id' | 'name' | 'cost' | 'stock' | 'active'>>
+): PackageMarginSummary {
+  let totalCost = 0;
+  let missingCostCount = 0;
+  let resaleTotal = 0;
+  let availableBundles: number | null = null;
+
+  for (const item of pkg.items) {
+    resaleTotal += item.suggestedResalePrice * item.quantity;
+    const product = productsById.get(item.productId);
+    if (!product) {
+      missingCostCount += 1;
+      availableBundles = 0;
+      continue;
+    }
+    const unitCost = resolveProductCost(product);
+    if (unitCost === undefined) missingCostCount += 1;
+    else totalCost += unitCost * item.quantity;
+
+    const possible = product.active ? Math.floor(product.stock / item.quantity) : 0;
+    availableBundles = availableBundles === null ? possible : Math.min(availableBundles, possible);
+  }
+
+  const marginCents = pkg.price - totalCost;
+  const marginPercent = pkg.price > 0 ? Math.round((marginCents / pkg.price) * 100) : 0;
+  return { totalCost, missingCostCount, marginCents, marginPercent, resaleTotal, availableBundles };
+}
 
 export function featuredTitle(name: string) {
   return name.trim().slice(0, 70).replace(/[\uD800-\uDBFF]$/, '').trimEnd();
@@ -18,7 +74,8 @@ export function featuredTitle(name: string) {
 export function buildStorefrontCatalog(
   categories: CmsCategory[],
   products: CmsProduct[],
-  featured: Featured[]
+  featured: Featured[],
+  packages: CmsPackage[] = []
 ): CatalogData {
   const sortedCategories: Category[] = [...categories]
     .sort((a, b) => a.order - b.order || a.id - b.id)
@@ -55,16 +112,70 @@ export function buildStorefrontCatalog(
     });
   }
 
+  const publishedPackages: PublicPackage[] = packages
+    .filter(pkg => !pkg.archived && pkg.active)
+    .map(pkg => {
+      for (const item of pkg.items) {
+        if (!activeIds.has(item.productId)) {
+          throw new Error('Producto inactivo o inexistente en el paquete ' + pkg.id + ': ' + item.productId);
+        }
+      }
+      return publicPackageSchema.parse({
+        id: pkg.id,
+        name: pkg.name,
+        price: pkg.price,
+        tagline: pkg.tagline,
+        description: pkg.description,
+        ...(pkg.img ? { img: pkg.img } : {}),
+        cta: pkg.cta,
+        recommended: pkg.recommended,
+        items: pkg.items,
+        active: true,
+        updatedAt: pkg.updatedAt
+      });
+    });
+
   return catalogSchema.parse({
     version: 1,
     categories: sortedCategories,
     products: activeProducts,
-    featured: nextFeatured
+    featured: nextFeatured,
+    packages: publishedPackages
   });
+}
+
+export const packageLineName = (pkg: Pick<PublicPackage, 'name'>) => 'Paquete ' + pkg.name;
+
+export function orderItemFromPackage(pkg: PublicPackage, quantity = 1): OrderItem {
+  return {
+    productId: packageCartId(pkg.id),
+    name: packageLineName(pkg),
+    price: pkg.price,
+    quantity,
+    packageId: pkg.id,
+    components: pkg.items.map(({ productId, quantity: componentQty }) => ({ productId, quantity: componentQty }))
+  };
 }
 
 export function computeOrderTotal(items: OrderItem[]): number {
   return items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+}
+
+// Agrupa la demanda de productos individuales y de los componentes de cada
+// paquete antes de validar existencias. El precio del paquete no interviene.
+export function expandOrderDemand(items: OrderItem[]): Map<string, number> {
+  const demand = new Map<string, number>();
+  for (const item of items) {
+    if (item.packageId) {
+      if (!item.components?.length) throw new Error(`Paquete sin composición: ${item.name}`);
+      for (const component of item.components) {
+        demand.set(component.productId, (demand.get(component.productId) ?? 0) + component.quantity * item.quantity);
+      }
+    } else {
+      demand.set(item.productId, (demand.get(item.productId) ?? 0) + item.quantity);
+    }
+  }
+  return demand;
 }
 
 export function computeStockAdjustments(
@@ -72,20 +183,21 @@ export function computeStockAdjustments(
   items: OrderItem[],
   direction: 'deduct' | 'restore'
 ): Map<string, number> {
+  const demand = expandOrderDemand(items);
   const nextStocks = new Map<string, number>();
-  for (const item of items) {
-    const current = nextStocks.get(item.productId) ?? productsById.get(item.productId)?.stock;
-    const product = productsById.get(item.productId);
-    if (!product || current === undefined) {
-      throw new Error(`Producto no encontrado en inventario: ${item.name}`);
+  for (const [productId, quantity] of demand) {
+    const product = productsById.get(productId);
+    if (!product) {
+      throw new Error(`Producto no encontrado en inventario: ${productId}`);
     }
+    const current = nextStocks.get(productId) ?? product.stock;
     if (direction === 'deduct') {
-      if (current < item.quantity) {
+      if (current < quantity) {
         throw new Error(`Stock insuficiente para ${product.name} (disponible: ${current})`);
       }
-      nextStocks.set(item.productId, current - item.quantity);
+      nextStocks.set(productId, current - quantity);
     } else {
-      nextStocks.set(item.productId, current + item.quantity);
+      nextStocks.set(productId, current + quantity);
     }
   }
   return nextStocks;

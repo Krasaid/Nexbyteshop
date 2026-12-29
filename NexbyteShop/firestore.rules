@@ -18,7 +18,7 @@ service cloud.firestore {
         && data.keys().hasAll(['action', 'entity', 'entityId', 'actorUid', 'createdAt'])
         && data.actorUid == request.auth.uid
         && data.action is string && data.action.size() > 0 && data.action.size() <= 80
-        && data.entity in ['catalogs', 'categories', 'products', 'orders']
+        && data.entity in ['catalogs', 'categories', 'products', 'orders', 'packages']
         && data.entityId is string && data.entityId.size() > 0 && data.entityId.size() <= 120
         && data.createdAt is timestamp
         && data.createdAt == request.time;
@@ -40,10 +40,38 @@ service cloud.firestore {
       let product = request.resource.data;
       return product.id == id && product.active is bool
         && product.price is int && product.price >= 0 && product.price <= 999999999
+        && (!('cost' in product) || (product.cost is int && product.cost >= 0 && product.cost <= 999999999))
         && product.minStock is int && product.minStock >= 0 && product.minStock <= 999999
         && stock is int && stock >= 0 && stock <= 999999
         && m.createdAt == request.time && m.actorUid == request.auth.uid
         && m.changes[id].before == before && m.changes[id].after == stock;
+    }
+
+    function validOrderItem(item) {
+      return item.keys().hasOnly(['productId', 'name', 'price', 'quantity', 'packageId', 'components'])
+        && item.keys().hasAll(['productId', 'name', 'price', 'quantity'])
+        && item.productId is string && item.productId.size() > 0 && item.productId.size() <= 120
+        && item.name is string && item.name.size() > 0 && item.name.size() <= 120
+        && item.price is int && item.price >= 0 && item.price <= 999999999
+        && item.quantity is int && item.quantity >= 1 && item.quantity <= 999
+        && (item.get('packageId', null) == null
+          ? !('components' in item)
+          : item.packageId is string && item.packageId.matches('^[a-zA-Z0-9_-]{1,100}$')
+            && item.components is list && item.components.size() > 0 && item.components.size() <= 6);
+    }
+
+    function validOrderItems(items) {
+      return items is list && items.size() > 0 && items.size() <= 10
+        && (items.size() < 1 || validOrderItem(items[0]))
+        && (items.size() < 2 || validOrderItem(items[1]))
+        && (items.size() < 3 || validOrderItem(items[2]))
+        && (items.size() < 4 || validOrderItem(items[3]))
+        && (items.size() < 5 || validOrderItem(items[4]))
+        && (items.size() < 6 || validOrderItem(items[5]))
+        && (items.size() < 7 || validOrderItem(items[6]))
+        && (items.size() < 8 || validOrderItem(items[7]))
+        && (items.size() < 9 || validOrderItem(items[8]))
+        && (items.size() < 10 || validOrderItem(items[9]));
     }
 
     function validOrder(id, from) {
@@ -51,7 +79,7 @@ service cloud.firestore {
       let next = request.resource.data;
       return next.keys().hasOnly(['id', 'code', 'customerName', 'customerPhone', 'channel', 'status',
           'items', 'total', 'notes', 'stockDeducted', 'createdAt', 'updatedAt', 'lastOperation'])
-        && next.items is list && next.items.size() > 0
+        && validOrderItems(next.items)
         && next.total is int && next.total >= 0 && next.total <= 999999999
         && next.channel in ['whatsapp', 'tienda', 'otro']
         && next.id == id && m.orderId == id && m.physicallyReceived == (next.status == 'devuelto')
@@ -110,18 +138,73 @@ service cloud.firestore {
         && publishedNow(getAfter(/databases/$(database)/documents/sync/catalog).data);
     }
 
+    function validPublicPackage(pkg) {
+      return pkg.keys().hasOnly(['id', 'name', 'price', 'tagline', 'description', 'img',
+          'cta', 'recommended', 'items', 'active', 'updatedAt'])
+        && pkg.keys().hasAll(['id', 'name', 'price', 'tagline', 'description',
+          'cta', 'recommended', 'items', 'active', 'updatedAt'])
+        && pkg.id is string && pkg.id.matches('^[a-zA-Z0-9_-]{1,100}$')
+        && pkg.name is string && pkg.name.size() > 0 && pkg.name.size() <= 100
+        && pkg.price is int && pkg.price >= 0 && pkg.price <= 999999999
+        && pkg.tagline is string && pkg.tagline.size() > 0 && pkg.tagline.size() <= 50
+        && pkg.description is string && pkg.description.size() <= 300
+        && (!('img' in pkg) || (pkg.img is string && pkg.img.size() > 0 && pkg.img.size() <= 500))
+        && pkg.cta in ['contenido', 'cotizar']
+        && pkg.recommended is bool && pkg.active is bool && pkg.active == true
+        && pkg.updatedAt is int && pkg.updatedAt >= 0
+        && pkg.items is list && pkg.items.size() <= 6;
+    }
+
+    function validPackage(packageId) {
+      let p = request.resource.data;
+      return p.keys().hasOnly(['id', 'name', 'price', 'tagline', 'description', 'img',
+          'cta', 'recommended', 'items', 'active', 'archived', 'updatedAt'])
+        && p.keys().hasAll(['id', 'name', 'price', 'tagline', 'description',
+          'cta', 'recommended', 'items', 'active', 'archived', 'updatedAt'])
+        && p.id == packageId && p.id.matches('^[a-zA-Z0-9_-]{1,100}$')
+        && p.name is string && p.name.size() > 0 && p.name.size() <= 100
+        && p.price is int && p.price >= 0 && p.price <= 999999999
+        && p.tagline is string && p.tagline.size() > 0 && p.tagline.size() <= 50
+        && p.description is string && p.description.size() <= 300
+        && (!('img' in p) || (p.img is string && p.img.size() > 0 && p.img.size() <= 500))
+        && p.cta in ['contenido', 'cotizar']
+        && p.recommended is bool && p.active is bool && p.archived is bool
+        && p.updatedAt is int && p.updatedAt >= 0
+        && p.items is list && p.items.size() <= 6;
+    }
+
+    function validPublicPackages(pkgs) {
+      return pkgs is list && pkgs.size() <= 6
+        && (pkgs.size() < 1 || validPublicPackage(pkgs[0]))
+        && (pkgs.size() < 2 || validPublicPackage(pkgs[1]))
+        && (pkgs.size() < 3 || validPublicPackage(pkgs[2]))
+        && (pkgs.size() < 4 || validPublicPackage(pkgs[3]))
+        && (pkgs.size() < 5 || validPublicPackage(pkgs[4]))
+        && (pkgs.size() < 6 || validPublicPackage(pkgs[5]));
+    }
+
     match /catalogs/storefront {
       allow get: if isAdmin() || (
         resource.data.revision is int && resource.data.revision >= 0
         && resource.data.revision == get(/databases/$(database)/documents/sync/catalog).data.published
       );
       allow create, update: if isAdmin() && request.resource.data.updatedAt == request.time
-        && request.resource.data.keys().hasOnly(['version', 'products', 'featured', 'categories', 'revision', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['version', 'products', 'featured', 'categories',
+          'packages', 'revision', 'updatedAt'])
         && request.resource.data.version == 1 && request.resource.data.products is list
         && request.resource.data.categories is list && request.resource.data.featured is list
+        && validPublicPackages(request.resource.data.packages)
         && request.resource.data.revision == revision()
         && getAfter(/databases/$(database)/documents/sync/catalog).data.published == revision()
         && (resource == null || request.resource.data.revision > resource.data.get('revision', -1));
+    }
+
+    match /packages/{packageId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && validPackage(packageId) && invalidated();
+      allow update: if isAdmin() && validPackage(packageId) && invalidated()
+        && resource.data.get('archived', false) == false;
+      allow delete: if false;
     }
 
     match /categories/{categoryId} {

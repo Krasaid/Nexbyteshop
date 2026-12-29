@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { R2_PUBLIC_BASE, WORKER_ORIGINS } from './public-hosts.mjs';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
-const PAGES = ['dist/index.html', 'dist/admin/index.html'];
+const PAGES = ['dist/index.html', 'dist/admin/index.html', 'dist/emprendedores/index.html'];
 const EXTERNAL_HOST = /https:\/\/[a-z0-9.-]+\.(?:workers\.dev|r2\.dev)/gi;
 
 export function extractInlineScriptHashes(html) {
@@ -90,7 +90,10 @@ export function generate({ root = ROOT, env = process.env, warn = console.warn }
   const seen = new Set();
   for (const page of PAGES) {
     const file = join(root, page);
-    if (!existsSync(file)) throw new Error(`Falta ${page}. Ejecuta npm run build antes de generar firebase.deploy.json.`);
+    if (!existsSync(file)) {
+      if (page === 'dist/index.html') throw new Error(`Falta ${page}. Ejecuta npm run build antes de generar firebase.deploy.json.`);
+      continue;
+    }
     const hashes = extractInlineScriptHashes(readFileSync(file, 'utf8'));
     if (hashes.length === 0) throw new Error(`No se encontraron <script> en línea en ${page}.`);
     for (const hash of hashes) {

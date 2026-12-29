@@ -1,9 +1,15 @@
 ---
 import '../styles/store.css';
 
+interface Props {
+  title?: string;
+  description?: string;
+  canonical?: string;
+}
 const home = Astro.site!.href;
-const title = 'NexbyteShop | Accesorios tecnológicos en El Salvador';
-const description = 'Explora audífonos, cables USB, cargadores, bocinas y más accesorios. Arma tu carrito y pide una cotización por WhatsApp en El Salvador.';
+const { title = 'NexbyteShop | Accesorios tecnológicos en El Salvador',
+  description = 'Explora audífonos, cables USB, cargadores, bocinas y más accesorios. Arma tu carrito y pide una cotización por WhatsApp en El Salvador.',
+  canonical = home } = Astro.props;
 const website = {
   '@context': 'https://schema.org',
   '@type': 'WebSite',
@@ -19,12 +25,12 @@ const website = {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={home} />
+    <link rel="canonical" href={canonical} />
     <meta property="og:locale" content="es_SV" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={home} />
+    <meta property="og:url" content={canonical} />
     <script type="application/ld+json" is:inline set:html={JSON.stringify(website)}></script>
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
     <link rel="icon" href="/logo.svg" />

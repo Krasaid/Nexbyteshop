@@ -20,7 +20,7 @@ export function Storefront() {
   const [attempt, setAttempt] = useState(0);
   const { cart, catalog, status, restore, change, setCatalog, failCatalog } = useShop();
   const selection = panel === 'cart' ? panel : catalog.products.find(p => p.id === panel?.id);
-  const count = cartLines(cart, catalog.products).reduce((sum, line) => sum + line.quantity, 0);
+  const count = cartLines(cart, catalog.products, catalog.packages).reduce((sum, line) => sum + line.quantity, 0);
   const query = normalize(filters.query);
 
   useEffect(restore, [restore]);
@@ -86,6 +86,11 @@ export function Storefront() {
           </section>
         : <>
             <Hero hidden={!!query || filters.favOnly} onView={open} />
+            <a className="empBanner" href="/emprendedores/">
+              <span className="empBannerTag">Emprende con NexbyteShop</span>
+              <span><strong>Tu negocio comienza desde $25</strong> · Revende accesorios tecnológicos con poca inversión</span>
+              <span className="empBannerCta">Explorar paquetes</span>
+            </a>
             <Catalog filters={filters} setFilters={setFilters}
               reset={() => reset()} onView={open} onAdd={add} />
           </>}

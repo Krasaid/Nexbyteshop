@@ -1,0 +1,34 @@
+---
+import { Entrepreneurs } from '../components/Entrepreneurs';
+import { WhatsApp } from '../components/WhatsApp';
+import { storeInfo } from '../data/catalogo';
+import StoreLayout from '../layouts/StoreLayout.astro';
+import { contact } from '../utils/shop';
+
+const canonical = new URL('emprendedores/', Astro.site!.href).href;
+const phone = '+' + storeInfo.phone.replace(/^(503)(\d{4})(\d{4})$/, '$1 $2 $3');
+---
+<StoreLayout
+  title="Emprende con NexbyteShop | Paquetes para emprendedores"
+  description="Empieza tu negocio revendiendo accesorios tecnológicos desde $25. Explora paquetes, calcula tus ganancias y cotiza por WhatsApp."
+  canonical={canonical}
+>
+  <a class="skipLink" href="#main">Saltar al contenido</a>
+  <noscript>Activa JavaScript para explorar los paquetes o contáctanos por WhatsApp.</noscript>
+  <Entrepreneurs client:load />
+  <footer>
+    <div class="wrap">
+      <div class="footerBody">
+        <a href="/" class="brand"><img src="/logo.svg" alt="" width="33" height="33" />NexbyteShop</a>
+        <div class="channels" id="channels">
+          <a data-contact href={contact} target="_blank" rel="noopener noreferrer"><WhatsApp />{phone}</a>
+          {Object.entries(storeInfo.social).map(([name, url]) => url.startsWith('https://') &&
+            <a href={url} target="_blank" rel="noopener noreferrer">{name}</a>)}
+        </div>
+      </div>
+      <div class="small">
+        <span>© 2026 NexbyteShop · El Salvador</span>
+      </div>
+    </div>
+  </footer>
+</StoreLayout>

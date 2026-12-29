@@ -9,10 +9,10 @@ export function trackItems(event: ShopEvent, lines: CartLine[]) {
   window.nexbyteFirebase?.trackEvent(event, {
     currency: 'USD',
     value: dollars(total(lines)),
-    items: lines.map(({ product, quantity }) => ({
+    items: lines.map(({ product, quantity, package: pkg }) => ({
       item_id: product.id,
       item_name: product.name,
-      item_category: categoryName(useShop.getState().catalog.categories, product.category),
+      item_category: pkg ? 'Paquetes Emprendedores' : categoryName(useShop.getState().catalog.categories, product.category),
       price: dollars(product.price),
       quantity
     }))

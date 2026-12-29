@@ -30,4 +30,4 @@ export const featured: Featured[] = [
   { id: 'power', tag: 'Energía portátil', title: 'Carga donde sea.', subtitle: 'Power bank de 10,000 mAh' }
 ];
 
-export const localCatalog: CatalogData = { version: 1, categories, products, featured };
+export const localCatalog: CatalogData = { version: 1, categories, products, featured, packages: [] };

@@ -41,7 +41,11 @@ assert.equal((html.match(/<h1\b/g) ?? []).length, 1);
 assert(read('dist/robots.txt').toString().includes(home + 'sitemap.xml'));
 const sitemap = read('dist/sitemap.xml').toString();
 assert(sitemap.includes('<loc>' + home + '</loc>'));
+assert(sitemap.includes('<loc>' + home + 'emprendedores/</loc>'));
 assert(!sitemap.includes('/admin'));
+const emprendedoresHtml = read('dist/emprendedores/index.html').toString();
+assert(emprendedoresHtml.includes(`rel="canonical" href="${home}emprendedores/"`));
+assert.equal((emprendedoresHtml.match(/<h1\b/g) ?? []).length, 1);
 const website = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
 assert.equal(website.url, home);
 assert.equal(website['@type'], 'WebSite');
@@ -66,6 +70,10 @@ assert(adminHtml.includes('noindex'), 'Falta meta noindex en /admin');
 const adminBundles = [...adminHtml.matchAll(/(?:href|component-url|renderer-url)="(\/_astro\/[^"]+)"/g)];
 for (const [, path] of adminBundles) read('dist' + path);
 const generatedScripts = readdirSync(join(root, 'dist/_astro')).filter(name => name.endsWith('.js'));
+for (const file of generatedScripts) {
+  assert.doesNotMatch(read('dist/_astro/' + file).toString(), /\bwholesale\b|KOUSEN-CAR|BAIQIYA-SPORT/,
+    'Hay referencias a la lista de precios privada en ' + file);
+}
 assert(generatedScripts.some(file => read('dist/_astro/' + file).toString().includes(expectedKey)),
   'El paquete generado no contiene la clave de Firebase configurada.');
 assert(adminBundles.some(([, path]) => path.endsWith('.js')), 'Falta la isla de React en /admin');
@@ -96,7 +104,8 @@ assert(!csp.includes('*') || !/script-src[^;]*\*/.test(csp), 'script-src no debe
 assert(!csp.includes("'unsafe-eval'"), "La CSP no debe permitir 'unsafe-eval'");
 const expectedHashes = new Set([
   ...extractInlineScriptHashes(html),
-  ...extractInlineScriptHashes(adminHtml)
+  ...extractInlineScriptHashes(adminHtml),
+  ...extractInlineScriptHashes(emprendedoresHtml)
 ]);
 const cspHashes = new Set([...csp.matchAll(/'sha256-[A-Za-z0-9+/=]+'/g)].map(m => m[0].slice(1, -1)));
 assert.deepEqual([...cspHashes].sort(), [...expectedHashes].sort(), 'Los hashes de la CSP no coinciden con los <script> en línea de dist/');

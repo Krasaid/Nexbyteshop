@@ -37,3 +37,5 @@ firebase-tools.json
 *.har
 *.firestore_export_metadata
 *.overall_export_metadata
+# Lista privada local, fuera del código distribuido
+/src/data/priceList.ts

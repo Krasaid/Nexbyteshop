@@ -1,7 +1,8 @@
 import { collection, doc, onSnapshot } from 'firebase/firestore';
-import { cmsCategorySchema, cmsProductSchema, orderSchema, slideSchema } from '../data/schema';
-import type { CmsCategory, CmsProduct, Featured, Order, OrderStatus } from '../types/shop';
+import { cmsCategorySchema, cmsProductSchema, orderSchema, slideSchema, packageSchema } from '../data/schema';
+import type { CmsCategory, CmsPackage, CmsProduct, Featured, Order, OrderStatus } from '../types/shop';
 import { archiveCategory, writeCategory } from './categories';
+import { archivePackage, writePackage } from './cms-packages';
 import { publishCatalog, syncRef, tryPublish } from './publish';
 import { saveInventory, saveOrder, type CreateOrderInput, type InventoryReason } from './inventory';
 import { getDb, getFirebaseAuth } from './adminFirebase';
@@ -99,6 +100,24 @@ export function watchFeaturedSlides(
   }, onError);
 }
 
+export function watchPackages(
+  onData: (packages: CmsPackage[]) => void,
+  onError: (error: Error) => void
+) {
+  return onSnapshot(collection(getDb(), 'packages'), snapshot => {
+    const items: CmsPackage[] = [];
+    const invalid: string[] = [];
+    for (const entry of snapshot.docs) {
+      const parsed = packageSchema.safeParse({ ...entry.data(), id: entry.id });
+      if (parsed.success) items.push(parsed.data);
+      else invalid.push(entry.ref.path + ' (' + parsed.error.issues.map(i => i.path.join('.')).join(', ') + ')');
+    }
+    if (invalid.length) onError(new Error('Documentos inválidos (' + invalid.length + '): ' + invalid.join(', ')));
+    items.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    onData(items);
+  }, onError);
+}
+
 export async function publishStorefrontCatalog() {
   await publishCatalog(getDb(), actor());
 }
@@ -111,6 +130,14 @@ export function deleteCategory(id: number) {
   return archiveCategory(getDb(), actor(), id);
 }
 
+export function savePackage(pkg: CmsPackage, create: boolean) {
+  return writePackage(getDb(), actor(), pkg, create);
+}
+
+export function archivePackageById(id: string) {
+  return archivePackage(getDb(), actor(), id);
+}
+
 async function writeProduct(product: CmsProduct, reason: InventoryReason, slide?: Featured | null) {
   const db = getDb();
   const uid = actor();
@@ -118,7 +145,7 @@ async function writeProduct(product: CmsProduct, reason: InventoryReason, slide?
   return tryPublish(db, uid);
 }
 
-export function saveProduct(product: CmsProduct, slide: Featured | null) {
+export function saveProduct(product: CmsProduct, slide?: Featured | null) {
   return writeProduct(product, 'edición', slide);
 }
 

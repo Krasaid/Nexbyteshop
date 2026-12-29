@@ -50,7 +50,7 @@ function CartDrawer({ count, onClose, browse }: Pick<PanelProps, 'count' | 'onCl
   const cart = useShop(state => state.cart);
   const change = useShop(state => state.change);
   const catalog = useShop(state => state.catalog);
-  const lines = cartLines(cart, catalog.products);
+  const lines = cartLines(cart, catalog.products, catalog.packages);
   const [checking, setChecking] = useState(false);
   const [notice, setNotice] = useState('');
   const [copyText, setCopyText] = useState('');
@@ -65,14 +65,19 @@ function CartDrawer({ count, onClose, browse }: Pick<PanelProps, 'count' | 'onCl
       const latest = await readCatalog(true);
       const state = useShop.getState();
       if (!drawer.current || state.cart !== cart || state.catalog !== catalog || state.status !== 'ready') return;
-      const updated = cartLines(cart, latest.products);
-      const changed = lines.some(({ product }) => {
+      const updated = cartLines(cart, latest.products, latest.packages);
+      const changed = lines.some(({ product, package: pkg }) => {
+        if (pkg) {
+          const current = latest.packages.find(item => item.id === pkg.id);
+          return !current || !current.active || !current.items.length || current.price !== pkg.price
+            || current.name !== pkg.name || JSON.stringify(current.items) !== JSON.stringify(pkg.items);
+        }
         const current = latest.products.find(item => item.id === product.id);
         return !current || !current.available || current.price !== product.price || current.name !== product.name;
       });
       state.setCatalog(latest);
-      if (changed) {
-        setNotice('Cambió el precio o la disponibilidad. Revisa el carrito antes de volver a cotizar.');
+      if (changed || updated.some(line => !line.product.available)) {
+        setNotice('Cambió el precio, la composición o la disponibilidad. Revisa el carrito antes de volver a cotizar.');
         return;
       }
       const message = quoteMessage(updated);
@@ -111,21 +116,33 @@ function CartDrawer({ count, onClose, browse }: Pick<PanelProps, 'count' | 'onCl
     </div>}
     {lines.length ? <>
       <div className="lines">
-        {lines.map(({ product, quantity }) => <div className="line" key={product.id}>
-          <div className="thumb"><ProductImage alt="" product={product} /></div>
-          <div>
-            <h3>{product.name}</h3>
-            <small>{product.available ? money(product.price) + ' c/u' : 'Agotado · Elimina este producto'}</small>
-            {product.available && <Stepper id={product.id} quantity={quantity} change={n => change(product.id, n)} />}
-          </div>
-          <div className="lineEnd">
-            <button data-remove={product.id} aria-label={'Eliminar ' + product.name} onClick={() => {
-              trackItems('remove_from_cart', [{ product, quantity }]);
-              change(product.id, 0);
-            }}><Trash2 /></button>
-            <strong>{money(product.price * quantity)}</strong>
-          </div>
-        </div>)}
+        {lines.map(({ product, quantity, package: pkg }) => {
+          const summary = pkg
+            ? pkg.items
+                .map(item => `${item.quantity} × ${catalog.products.find(p => p.id === item.productId)?.name ?? '#' + item.productId}`)
+                .join(' · ')
+            : '';
+          return <div className="line" key={product.id} data-package-line={pkg?.id}>
+            <div className="thumb"><ProductImage alt="" product={product} /></div>
+            <div>
+              <h3>{product.name}</h3>
+              <small>
+                {product.available
+                  ? money(product.price) + ' c/u'
+                  : pkg ? 'Agotado · Elimina este paquete' : 'Agotado · Elimina este producto'}
+              </small>
+              {summary && <p className="pkgSummary">{summary}</p>}
+              {product.available && <Stepper id={product.id} quantity={quantity} change={n => change(product.id, n)} />}
+            </div>
+            <div className="lineEnd">
+              <button data-remove={product.id} aria-label={'Eliminar ' + product.name} onClick={() => {
+                trackItems('remove_from_cart', [{ product, quantity, ...(pkg ? { package: pkg } : {}) }]);
+                change(product.id, 0);
+              }}><Trash2 /></button>
+              <strong>{money(product.price * quantity)}</strong>
+            </div>
+          </div>;
+        })}
       </div>
       <div className="checkout">
         <div aria-live="polite"><span>Total estimado</span><strong>{money(total(lines))}</strong></div>

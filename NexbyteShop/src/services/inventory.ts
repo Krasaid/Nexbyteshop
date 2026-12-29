@@ -1,8 +1,13 @@
 import { transact } from './transaction.ts';
 import { doc, serverTimestamp, type Firestore, type Transaction } from 'firebase/firestore';
-import { cmsCategorySchema, cmsProductSchema, orderSchema, slideSchema } from '../data/schema.ts';
-import type { CmsProduct, Featured, Order, OrderStatus } from '../types/shop.ts';
-import { computeOrderTotal, computeStockAdjustments, generateOrderCode } from './cms-logic.ts';
+import { cmsCategorySchema, cmsProductSchema, orderSchema, packageSchema, slideSchema } from '../data/schema.ts';
+import type { CmsPackage, CmsProduct, Featured, Order, OrderStatus } from '../types/shop.ts';
+import {
+  computeOrderTotal,
+  computeStockAdjustments,
+  generateOrderCode,
+  packageLineName
+} from './cms-logic.ts';
 import { invalidateCatalog, syncRef, tryPublish } from './publish.ts';
 
 export const transitions: Record<OrderStatus, OrderStatus[]> = {
@@ -23,6 +28,9 @@ type Command = { create: CreateOrderInput } | {
   received?: boolean;
 };
 type Changes = Record<string, { before: number; after: number }>;
+
+const componentsKey = (items: ReadonlyArray<{ productId: string; quantity: number }>) =>
+  items.map(item => item.productId + ':' + item.quantity).sort().join(',');
 
 function record(db: Firestore, tx: Transaction, actorUid: string, operation: string, reason: string,
   changes: Changes, orderId: string | null, from: OrderStatus | null, to: OrderStatus | null) {
@@ -71,17 +79,58 @@ export async function applyOrder(db: Firestore, actorUid: string, command: Comma
     const deduct = status === 'confirmado' && !order.stockDeducted;
     const restore = (status === 'cancelado' || status === 'devuelto') && order.stockDeducted;
     if (status === 'entregado' && !order.stockDeducted) throw new Error('Reconcilia el inventario antes de entregar.');
+
+    // Revalidar paquetes activos únicamente al crear o confirmar; al cancelar/devolver
+    // se respeta el snapshot `components` del pedido histórico.
+    const packages = new Map<string, CmsPackage>();
     const products = new Map<string, CmsProduct>();
-    for (const item of order.items) {
-      if (products.has(item.productId)) continue;
-      const product = await tx.get(doc(db, 'products', item.productId));
-      if (!product.exists()) throw new Error('Producto inexistente: ' + item.name);
-      const parsed = cmsProductSchema.parse({ ...product.data(), id: item.productId });
-      if ((creation || deduct) && (!parsed.active || parsed.price !== item.price)) {
-        throw new Error('Producto inactivo o precio modificado: ' + item.name);
+
+    if (creation || deduct) {
+      for (const item of order.items) {
+        if (!item.packageId) continue;
+        let pkg = packages.get(item.packageId);
+        if (!pkg) {
+          const pkgSnap = await tx.get(doc(db, 'packages', item.packageId));
+          if (!pkgSnap.exists()) throw new Error('Paquete inexistente: ' + item.name);
+          pkg = packageSchema.parse({ ...pkgSnap.data(), id: item.packageId });
+          packages.set(item.packageId, pkg);
+        }
+        if (pkg.archived || !pkg.active) {
+          throw new Error('Paquete inactivo o archivado: ' + item.name);
+        }
+        if (pkg.price !== item.price || packageLineName(pkg) !== item.name ||
+            componentsKey(pkg.items) !== componentsKey(item.components ?? [])) {
+          throw new Error('Paquete modificado (precio o composición): ' + item.name);
+        }
       }
-      products.set(item.productId, parsed);
     }
+
+    const readProduct = async (productId: string, label: string, expectedRetailPrice?: number) => {
+      let parsed = products.get(productId);
+      if (!parsed) {
+        const snap = await tx.get(doc(db, 'products', productId));
+        if (!snap.exists()) throw new Error('Producto inexistente: ' + label);
+        parsed = cmsProductSchema.parse({ ...snap.data(), id: productId });
+        products.set(productId, parsed);
+      }
+      if (creation || deduct) {
+        if (!parsed.active) throw new Error('Producto inactivo: ' + parsed.name);
+        if (expectedRetailPrice !== undefined && parsed.price !== expectedRetailPrice) {
+          throw new Error('Producto con precio modificado: ' + label);
+        }
+      }
+    };
+
+    for (const item of order.items) {
+      if (item.packageId) {
+        for (const component of item.components ?? []) {
+          await readProduct(component.productId, component.productId);
+        }
+      } else {
+        await readProduct(item.productId, item.name, item.price);
+      }
+    }
+
     const changes: Changes = {};
     const stocks = deduct || restore
       ? computeStockAdjustments(products, order.items, deduct ? 'deduct' : 'restore')

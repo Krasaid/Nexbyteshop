@@ -3,14 +3,14 @@ import {
   collection, doc, getDocFromServer, getDocsFromServer, increment,
   serverTimestamp, type Firestore, type Transaction, type DocumentSnapshot
 } from 'firebase/firestore';
-import { cmsCategorySchema, cmsProductSchema, slideSchema } from '../data/schema.ts';
+import { cmsCategorySchema, cmsProductSchema, packageSchema, slideSchema } from '../data/schema.ts';
 import type { CatalogData, Featured } from '../types/shop.ts';
 import { buildStorefrontCatalog } from './cms-logic.ts';
 
 export const syncRef = (db: Firestore) => doc(db, 'sync/catalog');
 
 export function recordAudit(db: Firestore, tx: Transaction, actorUid: string, action: string,
-  entity: 'categories' | 'catalogs', entityId: string) {
+  entity: 'categories' | 'catalogs' | 'packages', entityId: string) {
   tx.set(doc(collection(db, 'audit')), { actorUid, action, entity, entityId, createdAt: serverTimestamp() });
 }
 
@@ -18,19 +18,21 @@ export function invalidateCatalog(db: Firestore, tx: Transaction, featured?: Fea
   tx.set(syncRef(db), { revision: increment(1), ...(featured && { featured }) }, { merge: true });
 }
 
-// La revisión debe leerse antes de iniciar ambas consultas al servidor.
+// La revisión debe leerse antes de iniciar todas las consultas al servidor.
 export async function readCatalogSource(db: Firestore, snapshot?: DocumentSnapshot) {
   const meta = (snapshot ?? await getDocFromServer(syncRef(db))).data();
-  const [categories, products] = await Promise.all([
+  const [categories, products, packages] = await Promise.all([
     getDocsFromServer(collection(db, 'categories')),
-    getDocsFromServer(collection(db, 'products'))
+    getDocsFromServer(collection(db, 'products')),
+    getDocsFromServer(collection(db, 'packages'))
   ]);
   const slides = meta?.featured ?? (await getDocFromServer(doc(db, 'catalogs/storefront'))).data()?.featured ?? [];
   const catalog = buildStorefrontCatalog(
     categories.docs.filter(d => d.data().archived !== true).map(d => cmsCategorySchema.parse({ ...d.data(), id: Number(d.id) })),
     products.docs.map(d => cmsProductSchema.parse({ ...d.data(), id: d.id }))
       .sort((a, b) => a.name.localeCompare(b.name, 'es')),
-    slideSchema.array().parse(slides)
+    slideSchema.array().parse(slides),
+    packages.docs.map(d => packageSchema.parse({ ...d.data(), id: d.id }))
   );
   return { revision: Number(meta?.revision ?? 0), catalog };
 }

@@ -43,6 +43,9 @@ export function Header({ query, search, favOnly, toggleFavorites, showCart, coun
         <button className="cart pill" id="cart" disabled={!ready} aria-label={`Mi carrito, ${count} artículos`} onClick={showCart}>
           <ShoppingCart /><span>Carrito</span><b id="count">{count}</b>
         </button>
+        <a className="nav-item" href="/emprendedores/" aria-label="Sección Emprendedores">
+          Emprendedores
+        </a>
       </div>
     </div>
   </header>;

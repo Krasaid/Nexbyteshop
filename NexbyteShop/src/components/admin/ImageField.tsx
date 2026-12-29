@@ -10,13 +10,14 @@ const PERCENT = 100;
 interface Props {
   value: string;
   onChange: (value: string) => void;
-  /** Nombre del producto, usado como sugerencia de nombre de archivo. */
+  /** Nombre del producto o paquete, usado como sugerencia de nombre de archivo. */
   suggestedName?: string;
-  onBusy: (busy: boolean) => void;
+  required?: boolean;
+  onBusy?: (busy: boolean) => void;
   onNotify: (message: string, isError?: boolean) => void;
 }
 
-export function ImageField({ value, onChange, suggestedName, onBusy, onNotify }: Props) {
+export function ImageField({ value, onChange, suggestedName, required = true, onBusy, onNotify }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [phase, setPhase] = useState<'idle' | 'processing' | 'uploading'>('idle');
   const [progress, setProgress] = useState(0);
@@ -26,7 +27,7 @@ export function ImageField({ value, onChange, suggestedName, onBusy, onNotify }:
 
   async function handleFile(file: File | undefined) {
     if (!uploadOrigin || !file || phase !== 'idle') return;
-    onBusy(true);
+    onBusy?.(true);
     setPhase('processing');
     setProgress(0);
     try {
@@ -42,7 +43,7 @@ export function ImageField({ value, onChange, suggestedName, onBusy, onNotify }:
       const msg = err instanceof Error ? err.message : 'No se pudo subir la imagen.';
       onNotify(msg, true);
     } finally {
-      onBusy(false);
+      onBusy?.(false);
       setPhase('idle');
       setProgress(0);
       if (inputRef.current) inputRef.current.value = '';
@@ -113,7 +114,7 @@ export function ImageField({ value, onChange, suggestedName, onBusy, onNotify }:
             <input
               type="text"
               disabled={busy}
-              required
+              required={required}
               value={value}
               onChange={e => onChange(e.target.value)}
               placeholder={`${R2_PUBLIC_URL}/products/ejemplo.webp`}

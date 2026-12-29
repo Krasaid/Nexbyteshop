@@ -80,12 +80,50 @@ export const slideSchema = z.strictObject({
   subtitle: text.max(100)
 });
 
+export const packageItemSchema = z.strictObject({
+  productId,
+  quantity: z.int().min(1).max(99),
+  suggestedResalePrice: z.int().min(0).max(999_999_999)
+});
+
+const packageBaseSchema = z.strictObject({
+  id: productId,
+  name: text.max(100),
+  price: z.int().min(0).max(999_999_999),
+  tagline: text.max(50).default('Paquete'),
+  description: text.max(300).default('Paquete de accesorios para emprender.'),
+  img: imageRefSchema.optional(),
+  cta: z.enum(['contenido', 'cotizar']).default('contenido'),
+  recommended: z.boolean().default(false),
+  items: z.array(packageItemSchema).max(6),
+  active: z.boolean().default(true),
+  archived: z.boolean().default(false),
+  updatedAt: z.int().min(0).default(0)
+});
+
+const uniqueItems = (items: ReadonlyArray<{ productId: string }>, ctx: z.RefinementCtx) => {
+  if (new Set(items.map(item => item.productId)).size !== items.length) {
+    ctx.addIssue({ code: 'custom', message: 'Producto duplicado en el paquete.' });
+  }
+};
+
+// Documento privado en `packages/{id}`. Nunca se publica tal cual: el catálogo
+// público solo recibe `publicPackageSchema` (sin existencias ni campos internos).
+export const packageSchema = packageBaseSchema.superRefine(({ items }, ctx) => uniqueItems(items, ctx));
+
+export const publicPackageSchema = packageBaseSchema.omit({ archived: true }).extend({
+  tagline: z.string().trim().min(1).max(50),
+  description: z.string().trim().min(1).max(300),
+  cta: z.enum(['contenido', 'cotizar'])
+}).superRefine(({ items }, ctx) => uniqueItems(items, ctx));
+
 export const catalogSchema = z.strictObject({
   version: z.literal(1),
   categories: z.array(categorySchema),
   products: z.array(productSchema),
-  featured: z.array(slideSchema)
-}).superRefine(({ categories, products, featured }, ctx) => {
+  featured: z.array(slideSchema),
+  packages: z.array(publicPackageSchema).max(6).default([])
+}).superRefine(({ categories, products, featured, packages }, ctx) => {
   const categoryIds = new Set(categories.map(c => c.id));
   const productIds = new Set(products.map(p => p.id));
   const issue = (message: string) => ctx.addIssue({ code: 'custom', message });
@@ -95,6 +133,19 @@ export const catalogSchema = z.strictObject({
   if (featured.some(s => !productIds.has(s.id))) issue('Destacado desconocido');
   if (new Set(featured.map(s => s.id)).size !== featured.length) issue('Destacado duplicado');
   if (products.length && !featured.length) issue('Falta un producto destacado');
+  if (new Set(packages.map(p => p.id)).size !== packages.length) issue('Paquete duplicado');
+  for (const pkg of packages) {
+    for (const item of pkg.items) {
+      if (!productIds.has(item.productId)) issue(`Producto desconocido en paquete ${pkg.id}: ${item.productId}`);
+    }
+  }
+}).transform(catalog => {
+  // Al publicar y al leer catálogos anteriores, nunca usar la reventa interna del CMS.
+  const retail = new Map(catalog.products.map(p => [p.id, p.price]));
+  for (const pkg of catalog.packages) {
+    for (const item of pkg.items) item.suggestedResalePrice = retail.get(item.productId)!;
+  }
+  return catalog;
 });
 
 export const cmsCategorySchema = categorySchema.extend({
@@ -104,17 +155,35 @@ export const cmsCategorySchema = categorySchema.extend({
 
 export const cmsProductSchema = productSchema.omit({ available: true }).extend({
   lastOperation: z.string().max(160).optional(),
+  cost: z.int().min(0).max(999_999_999).optional(),
   stock: z.int().min(0).max(999_999),
   minStock: z.int().min(0).max(999_999),
   active: z.boolean(),
   updatedAt: z.int().min(0).default(0)
 });
 
+export const orderComponentSchema = z.strictObject({
+  productId,
+  quantity: z.int().min(1).max(99)
+});
+
+// `packageId` y `components` snapshots solo existen en líneas de paquete.
+// Los pedidos históricos sin esos campos siguen siendo válidos.
 export const orderItemSchema = z.strictObject({
   productId,
   name: text.max(120),
   price: z.int().min(0).max(999_999_999),
-  quantity: z.int().min(1).max(999)
+  quantity: z.int().min(1).max(999),
+  packageId: productId.optional(),
+  components: z.array(orderComponentSchema).max(6).optional()
+}).superRefine((item, ctx) => {
+  if (item.packageId) {
+    if (!item.components?.length) {
+      ctx.addIssue({ code: 'custom', message: 'El paquete requiere componentes.' });
+    }
+  } else if (item.components) {
+    ctx.addIssue({ code: 'custom', message: 'Una línea de producto no puede tener componentes.' });
+  }
 });
 
 export const orderSchema = z.strictObject({
@@ -125,7 +194,7 @@ export const orderSchema = z.strictObject({
   customerPhone: z.string().trim().min(6).max(30),
   channel: z.enum(ORDER_CHANNELS),
   status: z.enum(ORDER_STATUSES),
-  items: z.array(orderItemSchema).min(1),
+  items: z.array(orderItemSchema).min(1).max(10),
   total: z.int().min(0).max(999_999_999),
   notes: z.string().trim().max(500).default(''),
   stockDeducted: z.boolean(),
@@ -155,10 +224,16 @@ export const STORAGE_VERSION = 1;
 
 const cartQuantity = z.int().min(1).max(99);
 const storedId = productId;
+// `pkg:<id>` identifica líneas de paquete sin poder colisionar con IDs de producto.
+const storedCartId = z.string().regex(/^(?:[a-zA-Z0-9_-]{1,100}|pkg:[a-zA-Z0-9_-]{1,100})$/)
+  .refine(id => !Object.hasOwn(Object.prototype, id));
+
+export const PACKAGE_CART_PREFIX = 'pkg:';
+export const packageCartId = (id: string) => PACKAGE_CART_PREFIX + id;
 
 export const cartStorageSchema = z.strictObject({
   version: z.literal(STORAGE_VERSION),
-  items: z.record(storedId, cartQuantity)
+  items: z.record(storedCartId, cartQuantity)
 });
 
 export const favoritesStorageSchema = z.strictObject({
@@ -188,7 +263,7 @@ export function parseStoredCart(raw: unknown): { items: StoredCart['items']; mig
   const source = isVersioned(raw) ? raw.items : raw;
   if (source && typeof source === 'object' && !Array.isArray(source)) {
     for (const [id, quantity] of Object.entries(source)) {
-      if (storedId.safeParse(id).success && cartQuantity.safeParse(quantity).success) {
+      if (storedCartId.safeParse(id).success && cartQuantity.safeParse(quantity).success) {
         items[id] = quantity as number;
       }
     }

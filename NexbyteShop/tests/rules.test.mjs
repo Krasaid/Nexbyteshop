@@ -7,7 +7,8 @@ import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebas
 import { collection, getDocs, disableNetwork, enableNetwork, deleteDoc, doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 
 import { applyOrder, saveInventory, saveOrder } from '../src/services/inventory.ts';
-import { buildStorefrontCatalog } from '../src/services/cms-logic.ts';
+import { buildStorefrontCatalog, orderItemFromPackage } from '../src/services/cms-logic.ts';
+import { archivePackage, writePackage } from '../src/services/cms-packages.ts';
 import { commitCatalog, readCatalogSource, publishCatalog } from '../src/services/publish.ts';
 import { parseCatalog } from '../src/data/schema.ts';
 import { localCatalog } from '../src/data/catalogo.ts';
@@ -495,4 +496,77 @@ test('no expone un catálogo legado sin revisión publicada durante la reversió
   const db = testEnv.unauthenticatedContext().firestore();
   await assertFails(getDoc(doc(db, 'catalogs/storefront')));
   await assertFails(getDoc(doc(db, 'quotes/current')));
+});
+
+test('paquetes en CMS/Firestore: inventario compartido, archivo histórico y aislamiento de costos', async () => {
+  const db = await inventory();
+  // Dar 5 unidades de air y 5 de braid con costo interno privado
+  const air = { ...await get(db, 'products/air'), stock: 5, cost: 600 };
+  const braid = { ...await get(db, 'products/braid'), stock: 5, cost: 200 };
+  await saveInventory(db, 'admin-1', air, 'ajuste');
+  await saveInventory(db, 'admin-1', braid, 'ajuste');
+
+  const pkgA = {
+    id: 'pack-a',
+    name: 'Pack A',
+    price: 3500,
+    tagline: 'Inicio',
+    description: 'Incluye air y braid',
+    cta: 'contenido',
+    recommended: true,
+    items: [
+      { productId: 'air', quantity: 2, suggestedResalePrice: 1200 },
+      { productId: 'braid', quantity: 3, suggestedResalePrice: 500 }
+    ],
+    active: true,
+    archived: false,
+    updatedAt: 0
+  };
+  const pkgB = {
+    ...pkgA,
+    id: 'pack-b',
+    name: 'Pack B',
+    recommended: false,
+    items: [{ productId: 'braid', quantity: 3, suggestedResalePrice: 500 }]
+  };
+
+  await writePackage(db, 'admin-1', pkgA, true);
+  await writePackage(db, 'admin-1', pkgB, true);
+
+  // Visitante no puede leer paquetes privados ni productos con costo, solo catalogs/storefront limpio
+  const visitor = testEnv.unauthenticatedContext().firestore();
+  await assertFails(getDoc(doc(visitor, 'packages/pack-a')));
+  const storefront = (await getDoc(doc(visitor, 'catalogs/storefront'))).data();
+  assert.equal(storefront.packages.length, 2);
+  assert.ok(storefront.packages.every(p => !('archived' in p) && !('cost' in p)));
+  assert.ok(storefront.products.every(p => !('cost' in p) && !('stock' in p)));
+
+  // Reglas bloquean fuga de campos privados/archived en catalogs/storefront
+  await assertFails(setDoc(doc(db, 'catalogs/storefront'), {
+    ...storefront,
+    packages: [{ ...storefront.packages[0], archived: false }]
+  }));
+
+  // Dos paquetes que comparten `braid` (3 + 3 = 6 > stock 5) deben fallar atómicamente
+  await assert.rejects(
+    run(db, create('shared-fail', 'confirmado', [orderItemFromPackage(pkgA, 1), orderItemFromPackage(pkgB, 1)])),
+    /insuficiente/
+  );
+  assert.equal(await stock(db), 5);
+
+  // Pedido válido con paquete ($35) + producto ($7.50) descuenta 2 air y 4 braid
+  const { id: orderId, total } = await run(db, create('pack-ok', 'confirmado', [
+    orderItemFromPackage(pkgA, 1),
+    item('braid', 1)
+  ]));
+  assert.equal(total, 4250);
+  assert.equal((await get(db, 'products/air')).stock, 3);
+  assert.equal((await get(db, 'products/braid')).stock, 1);
+
+  // Archivar paquete conserva pedidos históricos y permite cancelar concurrentemente una sola vez
+  await archivePackage(db, 'admin-1', 'pack-a');
+  await assertFails(writePackage(db, 'admin-1', { ...(await get(db, 'packages/pack-a')), name: 'Alterado' }, false));
+  await Promise.all([run(db, { orderId, status: 'cancelado' }), run(adminDb(), { orderId, status: 'cancelado' })]);
+  assert.equal((await get(db, 'products/air')).stock, 5);
+  assert.equal((await get(db, 'products/braid')).stock, 5);
 });

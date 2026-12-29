@@ -3,22 +3,26 @@ import {
   Boxes,
   Check,
   ClipboardList,
+  Calculator,
   ExternalLink,
   LogOut,
   Package,
   RefreshCw,
+  Sparkles,
   Tags
 } from 'lucide-react';
 import type { AdminSession } from '../../services/auth';
-import type { CmsCategory, CmsProduct, Featured, Order } from '../../types/shop';
+import type { CmsCategory, CmsPackage, CmsProduct, Featured, Order } from '../../types/shop';
 import { AdminLogin } from './AdminLogin';
 import { CategoriesScreen } from './CategoriesScreen';
 import { OrdersScreen } from './OrdersScreen';
+import { PackagesScreen } from './PackagesScreen';
+import { PricingScreen } from './PricingScreen';
 import { ProductsScreen } from './ProductsScreen';
 import { StockScreen } from './StockScreen';
 import { resolveAdminBackend, type AdminBackend } from './backend';
 
-type AdminTab = 'products' | 'categories' | 'orders' | 'stock';
+type AdminTab = 'products' | 'pricing' | 'categories' | 'packages' | 'orders' | 'stock';
 
 export function AdminApp({ backend: customBackend }: { backend?: AdminBackend }) {
   const backend = useMemo(() => customBackend ?? resolveAdminBackend(), [customBackend]);
@@ -28,6 +32,7 @@ export function AdminApp({ backend: customBackend }: { backend?: AdminBackend })
   const [tab, setTab] = useState<AdminTab>('products');
   const [categories, setCategories] = useState<CmsCategory[]>([]);
   const [products, setProducts] = useState<CmsProduct[]>([]);
+  const [packages, setPackages] = useState<CmsPackage[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [featured, setFeatured] = useState<Featured[]>([]);
   const [pending, setPending] = useState<number | null>(null);
@@ -61,6 +66,7 @@ export function AdminApp({ backend: customBackend }: { backend?: AdminBackend })
       backend.watchPending(setPending, onError),
       backend.watchCategories(setCategories, onError),
       backend.watchProducts(setProducts, onError),
+      backend.watchPackages(setPackages, onError),
       backend.watchOrders(setOrders, onError),
       backend.watchFeaturedSlides(setFeatured, onError)
     ];
@@ -68,6 +74,7 @@ export function AdminApp({ backend: customBackend }: { backend?: AdminBackend })
       unsubs.forEach(unsub => unsub());
       setCategories([]);
       setProducts([]);
+      setPackages([]);
       setOrders([]);
       setFeatured([]);
       setPending(null);
@@ -129,10 +136,13 @@ export function AdminApp({ backend: customBackend }: { backend?: AdminBackend })
   const categoryIds = new Set(categories.map(c => c.id));
   const orphans = products.filter(p => !categoryIds.has(p.category));
   const pendingOrders = orders.filter(o => o.status === 'pendiente').length;
+  const activePackages = packages.filter(p => !p.archived && p.active).length;
 
   const tabs: { id: AdminTab; label: string; icon: typeof Package; badge?: number }[] = [
     { id: 'products', label: 'Productos', icon: Package },
+    { id: 'pricing', label: 'Precios y ganancias', icon: Calculator },
     { id: 'categories', label: 'Categorías', icon: Tags },
+    { id: 'packages', label: 'Paquetes Emprendedores', icon: Sparkles, badge: activePackages },
     { id: 'orders', label: 'Pedidos', icon: ClipboardList, badge: pendingOrders },
     { id: 'stock', label: 'Stock', icon: Boxes, badge: lowStockAlerts }
   ];
@@ -242,6 +252,10 @@ export function AdminApp({ backend: customBackend }: { backend?: AdminBackend })
           />
         )}
 
+        {tab === 'pricing' && (
+          <PricingScreen products={products} onSave={backend.saveProduct} onNotify={notify} />
+        )}
+
         {tab === 'categories' && (
           <CategoriesScreen
             categories={categories}
@@ -252,10 +266,21 @@ export function AdminApp({ backend: customBackend }: { backend?: AdminBackend })
           />
         )}
 
+        {tab === 'packages' && (
+          <PackagesScreen
+            packages={packages}
+            products={products}
+            onSave={backend.savePackage}
+            onArchive={backend.archivePackage}
+            onNotify={notify}
+          />
+        )}
+
         {tab === 'orders' && (
           <OrdersScreen
             orders={orders}
             products={products}
+            packages={packages}
             onCreateOrder={backend.createOrder}
             onChangeStatus={backend.updateOrderStatus}
             onNotify={notify}
