@@ -1,8 +1,9 @@
 import { transact } from './transaction.ts';
-import { doc, serverTimestamp, type Firestore, type Transaction } from 'firebase/firestore';
+import { collection, getDocFromServer, getDocsFromServer, doc, serverTimestamp, type Firestore, type Transaction } from 'firebase/firestore';
 import { cmsCategorySchema, cmsProductSchema, orderSchema, packageSchema, slideSchema } from '../data/schema.ts';
 import type { CmsPackage, CmsProduct, Featured, Order, OrderStatus } from '../types/shop.ts';
 import {
+  checkDeactivation,
   computeOrderTotal,
   computeStockAdjustments,
   generateOrderCode,
@@ -163,8 +164,17 @@ export type InventoryReason = 'ajuste' | 'edición' | 'desactivar';
 export async function saveInventory(db: Firestore, actorUid: string, product: CmsProduct,
   reason: InventoryReason, slide?: Featured | null) {
   const ref = doc(db, 'products', product.id);
+  // La revisión evita que se active un paquete entre la consulta y la escritura.
+  const revision = product.active ? undefined : (await getDocFromServer(syncRef(db))).data()?.revision ?? 0;
+  if (!product.active) {
+    const packages = await getDocsFromServer(collection(db, 'packages'));
+    checkDeactivation(product.id, packages.docs.map(d => packageSchema.parse({ ...d.data(), id: d.id })));
+  }
   const operation = 'inv_' + product.id + '_' + product.updatedAt;
   await transact(db, async tx => {
+    if (revision !== undefined && ((await tx.get(syncRef(db))).data()?.revision ?? 0) !== revision) {
+      throw new Error('El catálogo cambió. Revisa los paquetes activos y vuelve a intentarlo.');
+    }
     const stored = await tx.get(ref);
     const before = stored.exists() ? cmsProductSchema.parse({ ...stored.data(), id: product.id }) : null;
     if (before?.lastOperation === operation) {

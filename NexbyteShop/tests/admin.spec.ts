@@ -425,6 +425,16 @@ test('CMS Paquetes Emprendedores: crear, duplicar, margen privado, pedido, archi
   await page.getByRole('button', { name: 'Duplicar Emprendedor Pro' }).click();
   await page.getByRole('button', { name: 'Guardar paquete' }).click();
   await expect(page.getByTestId('cms-package-emprendedor-pro-copia')).toBeVisible();
+  await page.getByTestId('cms-package-emprendedor-pro-copia').getByRole('button', { name: 'Activar', exact: true }).click();
+
+  await page.click('[data-tab="products"]');
+  await page.getByRole('button', { name: 'Desactivar Audífonos Air Mini' }).click();
+  await expect(page.getByTestId('cms-toast')).toContainText(/paquetes activos: Emprendedor Pro, Emprendedor Pro \(copia\)/);
+  await page.getByRole('button', { name: 'Editar Audífonos Air Mini' }).click();
+  await modal.getByLabel('Visible en tienda').uncheck();
+  await modal.getByRole('button', { name: 'Guardar producto' }).click();
+  await expect(modal).toBeVisible();
+  await modal.getByRole('button', { name: 'Cancelar' }).click();
 
   // Crear pedido con el paquete (descuenta 2 unidades de `air`: 10 -> 8)
   await page.click('[data-tab="orders"]');

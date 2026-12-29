@@ -33,6 +33,12 @@ export function productProfit(price: number, cost: number) {
   return { profit, margin: price === 0 ? null : profit * 100 / price };
 }
 
+export function checkDeactivation(id: string, packages: CmsPackage[]) {
+  const names = packages.filter(pkg => pkg.active && !pkg.archived && pkg.items.some(item => item.productId === id))
+    .map(pkg => pkg.name);
+  if (names.length) throw new Error('Antes de ocultar el producto, retíralo de estos paquetes activos: ' + names.join(', '));
+}
+
 export function resolveProductCost(product: Pick<CmsProduct, 'name' | 'cost'>): number | undefined {
   return product.cost;
 }

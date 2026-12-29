@@ -243,6 +243,7 @@ export function AdminApp({ backend: customBackend }: { backend?: AdminBackend })
         </div>}
         {tab === 'products' && (
           <ProductsScreen
+            packages={packages}
             products={products}
             categories={categories}
             featured={featured}

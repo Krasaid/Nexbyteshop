@@ -1,13 +1,14 @@
 import { useMemo, useState, type SyntheticEvent } from 'react';
 import { Edit3, EyeOff, Plus, Search, Sparkles, X } from 'lucide-react';
-import type { CmsCategory, CmsProduct, Featured } from '../../types/shop';
+import type { CmsCategory, CmsPackage, CmsProduct, Featured } from '../../types/shop';
 import { categoryName, money, normalize, resolveImage, slugify } from '../../utils/shop';
-import { featuredTitle, parseUnitPrice, resolveProductCost } from '../../services/cms-logic';
+import { checkDeactivation, featuredTitle, parseUnitPrice, resolveProductCost } from '../../services/cms-logic';
 import { PriceFields, priceFields } from './PricingScreen';
 import { ImageField } from './ImageField';
 
 interface ProductsScreenProps {
   products: CmsProduct[];
+  packages: CmsPackage[];
   categories: CmsCategory[];
   featured: Featured[];
   onSave: (product: CmsProduct, slide: Featured | null) => Promise<'pending' | 'published'>;
@@ -80,6 +81,7 @@ function toFormState(product: CmsProduct, slide?: Featured): ProductFormState {
 
 export function ProductsScreen({
   products,
+  packages,
   categories,
   featured,
   onSave,
@@ -163,6 +165,7 @@ export function ProductsScreen({
 
     setSaving(true);
     try {
+      if (!payload.active) checkDeactivation(id, packages);
       const publication = await onSave(payload, slide);
       setForm(null);
       onNotify(publication === 'pending' ? 'Cambios guardados. Publicación pendiente.' : form.isNew ? 'Producto creado y publicado.' : 'Producto actualizado.');
@@ -174,8 +177,9 @@ export function ProductsScreen({
   }
 
   async function handleDeactivate(product: CmsProduct) {
-    if (!window.confirm(`¿Desactivar "${product.name}" y retirarlo de la tienda?`)) return;
     try {
+      checkDeactivation(product.id, packages);
+      if (!window.confirm(`¿Desactivar "${product.name}" y retirarlo de la tienda?`)) return;
       const publication = await onDeactivate(product);
       onNotify(publication === 'pending' ? 'Cambios guardados. Publicación pendiente.' : 'Producto desactivado.');
     } catch (err) {

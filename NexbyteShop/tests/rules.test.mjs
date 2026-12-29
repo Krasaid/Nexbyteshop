@@ -533,6 +533,11 @@ test('paquetes en CMS/Firestore: inventario compartido, archivo histórico y ais
   await writePackage(db, 'admin-1', pkgA, true);
   await writePackage(db, 'admin-1', pkgB, true);
 
+  const hide = { ...await get(db, 'products/braid'), active: false };
+  for (const action of ['edición', 'desactivar']) {
+    await assert.rejects(saveInventory(db, 'admin-1', hide, action), /Pack A, Pack B/);
+  }
+  assert.equal((await get(db, 'products/braid')).active, true);
   // Visitante no puede leer paquetes privados ni productos con costo, solo catalogs/storefront limpio
   const visitor = testEnv.unauthenticatedContext().firestore();
   await assertFails(getDoc(doc(visitor, 'packages/pack-a')));
@@ -576,4 +581,16 @@ test('paquetes en CMS/Firestore: inventario compartido, archivo histórico y ais
   await Promise.all([run(db, { orderId, status: 'cancelado' }), run(adminDb(), { orderId, status: 'cancelado' })]);
   assert.equal((await get(db, 'products/air')).stock, 5);
   assert.equal((await get(db, 'products/braid')).stock, 5);
+});
+
+test('un paquete archivado deja de bloquear la desactivación del producto', async () => {
+  const db = await inventory();
+  const pkg = { id: 'combo', name: 'Combo', price: 1200, active: true, updatedAt: 0,
+    items: [{ productId: 'air', quantity: 1, suggestedResalePrice: 1999 }] };
+  await writePackage(db, 'admin-1', pkg, true);
+  const hidden = { ...await get(db, 'products/air'), active: false };
+  await assert.rejects(saveInventory(db, 'admin-1', hidden, 'desactivar'), /Combo/);
+  await archivePackage(db, 'admin-1', pkg.id);
+  await saveInventory(db, 'admin-1', hidden, 'desactivar');
+  assert.equal((await get(db, 'products/air')).active, false);
 });
