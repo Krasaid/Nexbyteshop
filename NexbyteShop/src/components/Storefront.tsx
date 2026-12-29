@@ -88,7 +88,7 @@ export function Storefront() {
             <Hero hidden={!!query || filters.favOnly} onView={open} />
             <a className="empBanner" href="/emprendedores/">
               <span className="empBannerTag">Emprende con NexbyteShop</span>
-              <span><strong>Tu negocio comienza desde $25</strong> · Revende accesorios tecnológicos con poca inversión</span>
+              <span><strong>{catalog.packages.some(p => p.active && p.cta === 'contenido') ? 'Tu negocio comienza desde $25' : 'Cotiza tu paquete emprendedor'}</strong> · Revende accesorios tecnológicos con poca inversión</span>
               <span className="empBannerCta">Explorar paquetes</span>
             </a>
             <Catalog filters={filters} setFilters={setFilters}

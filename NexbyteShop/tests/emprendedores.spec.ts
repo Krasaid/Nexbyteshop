@@ -1,14 +1,14 @@
 import { expect, test } from '@playwright/test';
 
 import { localCatalog } from '../src/data/catalogo';
-import { packages as illustrativePackages } from '../src/data/paquetes';
+import { packages as illustrativePackages } from './helpers/paquetes';
 import { firestoreRoute, respond } from './helpers/catalog';
 
 test.beforeEach(async ({ page, context }) => {
   page.on('pageerror', error => { throw error; });
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
-    if (url.hostname === 'firestore.googleapis.com' && url.pathname.endsWith('documents:batchGet')) return respond(route);
+    if (url.hostname === 'firestore.googleapis.com' && url.pathname.endsWith('documents:batchGet')) return respond(route, { ...localCatalog, packages: illustrativePackages });
     if (url.hostname === 'wa.me') return route.fulfill({ status: 204 });
     if (url.hostname === '127.0.0.1') return route.continue();
     if (url.hostname === 'firebase.googleapis.com') {
@@ -25,6 +25,13 @@ test.beforeEach(async ({ page, context }) => {
 });
 
 test('hero, paquetes y ficha con calculadora de ganancias', async ({ page }) => {
+  // La calculadora usa los precios públicos del catálogo, no los valores internos.
+  const retail = new Map(illustrativePackages[1].items.map(i => [i.productId, i.suggestedResalePrice]));
+  await page.route(firestoreRoute, route => respond(route, {
+    ...localCatalog, packages: illustrativePackages,
+    products: localCatalog.products.map(p => ({ ...p, price: retail.get(p.id) ?? p.price }))
+  }));
+  await page.reload();
   await expect(page.locator('#empHeroTitle')).toHaveText('Tu negocio comienza desde $25');
   await expect(page.locator('.empCard')).toHaveCount(4);
   await expect(page.locator('.empCard .badge')).toHaveText('Recomendado');
@@ -156,5 +163,17 @@ test('banner principal y navegación sin desbordamiento horizontal', async ({ pa
     const empWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(empWidth, `emprendedores ${width}px`).toBeLessThanOrEqual(width);
     await page.goto('/');
+  }
+});
+
+test('sin paquetes del CMS solo se puede cotizar la selección personalizada', async ({ page }) => {
+  const { packages, ...legacy } = localCatalog;
+  for (const catalog of [legacy, localCatalog]) {
+    await page.route(firestoreRoute, route => respond(route, catalog));
+    await page.reload();
+    await expect(page.locator('#arma-tu-paquete')).toBeVisible();
+    await expect(page.locator('.empCard')).toHaveCount(0);
+    await expect(page.locator('main')).not.toContainText('$25');
+    await expect(page.locator('.empHero a').first()).toHaveAttribute('href', '#arma-tu-paquete');
   }
 });

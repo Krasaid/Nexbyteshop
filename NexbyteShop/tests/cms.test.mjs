@@ -13,7 +13,7 @@ import {
   parseUnitPrice,
   productProfit
 } from '../src/services/cms-logic.ts';
-import { packages as illustrativePackages } from '../src/data/paquetes.ts';
+import { packages as illustrativePackages } from './helpers/paquetes.ts';
 import { R2_PUBLIC_URL, resolveImage } from '../src/utils/shop.ts';
 
 const sampleCategories = localCatalog.categories.map((c, i) => ({

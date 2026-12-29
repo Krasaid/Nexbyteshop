@@ -241,6 +241,7 @@ export function Entrepreneurs() {
   const count = cartLines(useShop(state => state.cart), catalog.products, catalog.packages)
     .reduce((sum, line) => sum + line.quantity, 0);
   const visible = catalog.packages.filter(pkg => pkg.active);
+  const hasFixed = visible.some(pkg => pkg.cta === 'contenido');
   const preferredHero = ['braid', 'air', 'dual', 'stand']
     .map(id => catalog.products.find(product => product.id === id))
     .filter((product): product is Product => !!product);
@@ -284,10 +285,12 @@ export function Entrepreneurs() {
       <section className="empHero" aria-labelledby="empHeroTitle">
         <div className="copy">
           <div className="eyebrow">Emprende con NexbyteShop</div>
-          <h1 id="empHeroTitle">Tu negocio comienza desde $25</h1>
+          <h1 id="empHeroTitle">{hasFixed ? 'Tu negocio comienza desde $25' : 'Cotiza tu paquete para emprender'}</h1>
           <p>Emprende revendiendo accesorios tecnológicos. Elige el paquete que mejor se adapte a tu presupuesto y comienza a generar ingresos.</p>
           <div className="offer">
-            <a className="pill" href="#paquetes">Explorar paquetes</a>
+            <a className="pill" href={visible.length ? '#paquetes' : '#arma-tu-paquete'}>
+              {visible.length ? 'Explorar paquetes' : 'Elegir productos'}
+            </a>
             <a className="pill empWhatsapp" target="_blank" rel="noopener noreferrer" href={chat(HERO_CONTACT)}>
               <WhatsApp />Consultar por WhatsApp
             </a>
@@ -312,7 +315,7 @@ export function Entrepreneurs() {
             }}>Reintentar</button>
           </section>
         : <>
-          <section id="paquetes" aria-labelledby="empPackagesTitle">
+          {visible.length > 0 && <section id="paquetes" aria-labelledby="empPackagesTitle">
             <div className="sectionHead"><h2 id="empPackagesTitle">Paquetes disponibles</h2></div>
             <div className="empGrid">
               {visible.map(pkg => <article className="empCard" key={pkg.id}>
@@ -327,7 +330,7 @@ export function Entrepreneurs() {
                   : <a className="pill" data-package={pkg.id} href="#arma-tu-paquete">Elegir productos</a>}
               </article>)}
             </div>
-          </section>
+          </section>}
           <PackageQuote />
         </>}
     </main>

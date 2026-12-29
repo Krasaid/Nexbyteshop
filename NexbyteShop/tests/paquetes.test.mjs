@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { localCatalog, products } from '../src/data/catalogo.ts';
-import { MAX_RESALE_PRICE, packages, publicPackageSchema } from '../src/data/paquetes.ts';
+import { packages } from './helpers/paquetes.ts';
+import { MAX_RESALE_PRICE, publicPackageSchema } from '../src/data/paquetes.ts';
 import {
   computeProjection,
   customQuoteMessage,

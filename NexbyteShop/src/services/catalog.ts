@@ -1,6 +1,5 @@
 import { connectFirestoreEmulator, doc, getDoc, getFirestore } from 'firebase/firestore/lite';
 import { parseCatalog } from '../data/schema';
-import { packages as illustrativePackages } from '../data/paquetes';
 import { getFirebaseApp, isEmulatorMode } from './firebase';
 
 const CATALOG_TIMEOUT_MS = 10_000;
@@ -38,9 +37,7 @@ export async function readCatalog(forQuote = false) {
         throw error;
       }
     }
-    // Hasta que el CMS publique paquetes, la sección de emprendedores usa los
-    // paquetes ilustrativos locales con su precio comercial y componentes.
-    return { ...result, packages: result.packages.length ? result.packages : illustrativePackages };
+    return result;
   } finally {
     window.clearTimeout(timer);
   }
