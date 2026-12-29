@@ -1,7 +1,7 @@
 import { isDeepStrictEqual as equal } from 'node:util';
 import { z } from 'zod';
 import { categorySchema, cmsCategorySchema, cmsProductSchema, orderSchema, productSchema,
-  slideSchema, catalogSchema } from '../src/data/schema.ts';
+  slideSchema, packageSchema, catalogSchema } from '../src/data/schema.ts';
 import { buildStorefrontCatalog, computeOrderTotal } from '../src/services/cms-logic.ts';
 import { decode, encode } from './firestore-local.mjs';
 
@@ -11,7 +11,9 @@ const legacySchema = z.strictObject({
   products: productSchema.omit({ available: true }).extend({
     stock: cmsProductSchema.shape.stock, minStock: cmsProductSchema.shape.minStock
   }).array().min(1),
-  featured: slideSchema.array()
+  featured: slideSchema.array(),
+  // No inventar paquetes privados a partir de una lista pública.
+  packages: z.array(z.never()).optional()
 });
 
 function requireMatch(condition, reason) {
@@ -38,6 +40,8 @@ function rows(fields, collection, schema) {
 function project(fields, featured) {
   const categories = rows(fields, 'categories', cmsCategorySchema);
   const products = rows(fields, 'products', cmsProductSchema).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  const packages = rows(fields, 'packages', packageSchema).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  const packageIds = new Set(packages.map(pkg => pkg.id));
   const ids = new Set(products.map(p => p.id));
   for (const product of products) {
     if (!product.lastOperation) continue;
@@ -50,11 +54,13 @@ function project(fields, featured) {
       requireMatch(movement.orderId === order.id && movement.to === order.status, 'Movimiento inconsistente en ' + order.id);
     }
     requireMatch(order.total === computeOrderTotal(order.items)
-      && order.items.every(i => ids.has(i.productId))
+      && order.items.every(i => i.packageId
+        ? packageIds.has(i.packageId) && i.components.every(c => ids.has(c.productId))
+        : ids.has(i.productId))
       && order.stockDeducted === ['confirmado', 'enviado', 'entregado'].includes(order.status),
     'Conciliar total, referencias y descuento del pedido ' + order.id);
   }
-  const result = buildStorefrontCatalog(categories, products, featured);
+  const result = buildStorefrontCatalog(categories, products, featured, packages);
   requireMatch(Buffer.byteLength(JSON.stringify(encode(result))) < 900000, 'Catálogo sin margen de tamaño.');
   return result;
 }
@@ -66,7 +72,9 @@ export function reconcile(fields) {
   requireMatch(Number.isSafeInteger(revision) && revision >= 0 && sync.revision === revision
     && sync.published === revision && equal(gate, { revision }), 'Revisiones sin sincronizar.');
   const expected = project(fields, slideSchema.array().parse(sync.featured ?? catalog.featured));
-  requireMatch(equal(expected, catalogSchema.parse(catalog)), 'Diferencia entre inventario privado y catálogo público.');
+  const parsed = catalogSchema.parse(catalog);
+  // Comparar también la representación original antes de normalizar precios de reventa.
+  requireMatch(equal(expected.packages, catalog.packages ?? []) && equal(expected, parsed), 'Diferencia entre inventario privado y catálogo público.');
   return { revision, products: expected.products.length, categories: expected.categories.length };
 }
 

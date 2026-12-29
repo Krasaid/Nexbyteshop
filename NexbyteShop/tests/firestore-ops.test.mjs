@@ -105,3 +105,27 @@ test('el respaldo incluye paquetes privados activos y archivados y restaura todo
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('conciliación admite catálogo anterior, paquetes y pedidos históricos con composición propia', () => {
+  const { packages, ...legacy } = old;
+  const fields = migrate({ ...original, 'catalogs/storefront': pack(legacy) }, 1);
+  const pkg = {
+    id: 'combo', name: 'Combo', price: 2100, tagline: 'Inicio', description: 'Ejemplo',
+    active: true, recommended: false, cta: 'contenido', updatedAt: 1,
+    items: [{ productId: 'braid', quantity: 1, suggestedResalePrice: 750 }]
+  };
+  assert.throws(() => migrate({ ...original, 'catalogs/storefront': pack({ ...old, packages: [pkg] }) }, 1));
+  const catalog = fields['catalogs/storefront'];
+  fields['packages/combo'] = pack({ ...pkg, archived: false });
+  catalog.packages = encode([pkg]);
+  assert.equal(reconcile(fields).products, 10);
+  fields['orders/demo'].items = encode([{ productId: 'pkg:combo', packageId: 'combo', name: 'Paquete Combo',
+    price: 1999, quantity: 1, components: [{ productId: 'braid', quantity: 2 }] }]);
+  assert.equal(reconcile(fields).products, 10);
+  fields['packages/combo'] = pack({ ...pkg, active: false, archived: true });
+  assert.throws(() => reconcile(fields), /Diferencia/);
+  catalog.packages = encode([]);
+  assert.equal(reconcile(fields).products, 10);
+  delete fields['packages/combo'];
+  assert.throws(() => reconcile(fields), /Conciliar/);
+});
