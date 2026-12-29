@@ -208,3 +208,16 @@ test('sin costo o composición no hay margen y un costo explícito de cero sí c
   assert.equal(partial.marginPercent, null);
   assert.equal(packageMarginSummary({ ...pkg, items: [] }, costs).marginCents, null);
 });
+
+test('solo se ofrecen paquetes completos sin divulgar cuántos pueden armarse', () => {
+  const pkg = { ...illustrativePackages[1], archived: false };
+  const custom = { ...illustrativePackages[3], archived: false };
+  function publish(stock) {
+    const products = sampleProducts.map(p => p.id === 'braid' ? { ...p, stock } : p);
+    return buildStorefrontCatalog(sampleCategories, products, [], [pkg, custom]);
+  }
+  assert.deepEqual(publish(4).packages.map(p => p.id), ['personalizado']);
+  assert.equal(publish(4).products.find(p => p.id === 'braid').available, true);
+  assert.deepEqual(publish(5).packages.map(p => p.id), ['emprendedor', 'personalizado']);
+  assert.deepEqual(publish(5), publish(50));
+});

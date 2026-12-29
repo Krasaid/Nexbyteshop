@@ -118,14 +118,20 @@ export function buildStorefrontCatalog(
     });
   }
 
+  const byId = new Map(products.map(product => [product.id, product]));
   const publishedPackages: PublicPackage[] = packages
     .filter(pkg => !pkg.archived && pkg.active)
-    .map(pkg => {
+    .filter(pkg => {
       for (const item of pkg.items) {
         if (!activeIds.has(item.productId)) {
           throw new Error('Producto inactivo o inexistente en el paquete ' + pkg.id + ': ' + item.productId);
         }
       }
+      // El catálogo solo ofrece paquetes completos. Las cantidades disponibles son privadas.
+      if (!pkg.items.length) return pkg.cta === 'cotizar';
+      return pkg.items.every(item => byId.get(item.productId)!.stock >= item.quantity);
+    })
+    .map(pkg => {
       return publicPackageSchema.parse({
         id: pkg.id,
         name: pkg.name,

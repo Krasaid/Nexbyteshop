@@ -632,3 +632,23 @@ test('solo el administrador activo puede crear y modificar pedidos con su movimi
   }
   assert.equal(await count(admin, 'movements'), 2);
 });
+
+test('la publicación retira y vuelve a ofrecer el paquete cuando alcanza el stock real', async () => {
+  const db = await inventory();
+  const visitor = testEnv.unauthenticatedContext().firestore();
+  const pkg = { id: 'par', name: 'Par', price: 2900, active: true, updatedAt: 0,
+    items: [{ productId: 'air', quantity: 2, suggestedResalePrice: 1999 }] };
+  assert.equal(await writePackage(db, 'admin-1', pkg, true), 'published');
+  const catalog = () => get(visitor, 'catalogs/storefront');
+  assert.deepEqual((await catalog()).packages, []);
+  await saveInventory(db, 'admin-1', { ...await get(db, 'products/air'), stock: 2 }, 'ajuste');
+  await publishCatalog(db, 'admin-1');
+  assert.equal((await catalog()).packages[0].id, 'par');
+  await run(db, create('venta'));
+  await publishCatalog(db, 'admin-1');
+  assert.deepEqual((await catalog()).packages, []);
+  assert.equal((await catalog()).products.find(p => p.id === 'air').available, true);
+  await run(db, { orderId: 'ord_venta', status: 'cancelado' });
+  await publishCatalog(db, 'admin-1');
+  assert.equal((await catalog()).packages[0].id, 'par');
+});
