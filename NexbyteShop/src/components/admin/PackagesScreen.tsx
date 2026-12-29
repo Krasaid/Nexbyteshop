@@ -13,7 +13,7 @@ import {
   X
 } from 'lucide-react';
 import { MAX_ACTIVE_PACKAGES } from '../../services/cms-packages';
-import { packageMarginSummary, resolveProductCost } from '../../services/cms-logic';
+import { type PackageMarginSummary, packageMarginSummary, resolveProductCost } from '../../services/cms-logic';
 import type { CmsPackage, CmsProduct } from '../../types/shop';
 import { CENTS_PER_DOLLAR, dollars, money, normalize, resolveImage, slugify } from '../../utils/shop';
 import { ImageField } from './ImageField';
@@ -45,6 +45,13 @@ interface PackageFormState {
   recommended: boolean;
   active: boolean;
   items: PackageItemDraft[];
+}
+
+function PrivateMargin({ summary }: { summary: PackageMarginSummary }) {
+  if (summary.marginCents === null) return <strong className="text-amber-800">Pendiente</strong>;
+  return <strong className={summary.marginCents >= 0 ? 'text-emerald-700' : 'text-red-700'}>
+    {money(summary.marginCents)}{summary.marginPercent !== null && ` (${summary.marginPercent}%)`}
+  </strong>;
 }
 
 function defaultResaleDollars(product: CmsProduct | undefined): string {
@@ -437,9 +444,7 @@ export function PackagesScreen({
                   </div>
                   <div>
                     <span className="text-[#656863] block">Margen privado</span>
-                    <strong className={summary.marginCents >= 0 ? 'text-emerald-700' : 'text-red-700'}>
-                      {money(summary.marginCents)} ({summary.marginPercent}%)
-                    </strong>
+                    <PrivateMargin summary={summary} />
                   </div>
                   <div>
                     <span className="text-[#656863] block">Reventa total</span>
@@ -716,9 +721,7 @@ export function PackagesScreen({
                   </div>
                   <div>
                     <span className="text-[#656863] block">Margen privado</span>
-                    <strong className={`text-sm ${modalPreview.marginCents >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>
-                      {money(modalPreview.marginCents)} ({modalPreview.marginPercent}%)
-                    </strong>
+                    <PrivateMargin summary={modalPreview} />
                   </div>
                   <div>
                     <span className="text-[#656863] block">Reventa sugerida</span>

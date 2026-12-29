@@ -196,3 +196,15 @@ test('solo las líneas de paquete usan el prefijo reservado y deben coincidir co
   assert.throws(() => orderItemSchema.parse(regular));
   assert.doesNotThrow(() => orderItemSchema.parse({ ...regular, productId: 'air' }));
 });
+
+test('sin costo o composición no hay margen y un costo explícito de cero sí cuenta', () => {
+  const pkg = illustrativePackages[0];
+  const costs = new Map(sampleProducts.map(p => [p.id, { ...p, cost: 0 }]));
+  assert.equal(packageMarginSummary(pkg, costs).marginPercent, 100);
+  delete costs.get(pkg.items[0].productId).cost;
+  const partial = packageMarginSummary(pkg, costs);
+  assert.equal(partial.missingCostCount, 1);
+  assert.equal(partial.marginCents, null);
+  assert.equal(partial.marginPercent, null);
+  assert.equal(packageMarginSummary({ ...pkg, items: [] }, costs).marginCents, null);
+});

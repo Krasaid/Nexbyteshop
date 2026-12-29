@@ -16,8 +16,8 @@ import { categoryName, money } from '../utils/shop.ts';
 export interface PackageMarginSummary {
   totalCost: number;
   missingCostCount: number;
-  marginCents: number;
-  marginPercent: number;
+  marginCents: number | null;
+  marginPercent: number | null;
   resaleTotal: number;
   availableBundles: number | null;
 }
@@ -68,8 +68,8 @@ export function packageMarginSummary(
     availableBundles = availableBundles === null ? possible : Math.min(availableBundles, possible);
   }
 
-  const marginCents = pkg.price - totalCost;
-  const marginPercent = pkg.price > 0 ? Math.round((marginCents / pkg.price) * 100) : 0;
+  const marginCents = missingCostCount || !pkg.items.length ? null : pkg.price - totalCost;
+  const marginPercent = marginCents !== null && pkg.price > 0 ? Math.round((marginCents / pkg.price) * 100) : null;
   return { totalCost, missingCostCount, marginCents, marginPercent, resaleTotal, availableBundles };
 }
 
