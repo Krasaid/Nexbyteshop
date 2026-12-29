@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, test } from 'node:test';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, getDocs, disableNetwork, enableNetwork, deleteDoc, doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { writeBatch, increment, collection, getDocs, disableNetwork, enableNetwork, deleteDoc, doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 
 import { applyOrder, saveInventory, saveOrder } from '../src/services/inventory.ts';
 import { buildStorefrontCatalog, orderItemFromPackage } from '../src/services/cms-logic.ts';
@@ -565,7 +565,14 @@ test('paquetes en CMS/Firestore: inventario compartido, archivo histórico y ais
 
   // Archivar paquete conserva pedidos históricos y permite cancelar concurrentemente una sola vez
   await archivePackage(db, 'admin-1', 'pack-a');
-  await assertFails(writePackage(db, 'admin-1', { ...(await get(db, 'packages/pack-a')), name: 'Alterado' }, false));
+  const archived = await get(db, 'packages/pack-a');
+  await assert.rejects(writePackage(db, 'admin-1', { ...archived, name: 'Alterado' }, false), /El paquete cambió/);
+  // Verificar por separado la regla aunque la aplicación ya rechace el cambio.
+  const edit = writeBatch(db);
+  edit.update(doc(db, 'packages/pack-a'), { name: 'Alterado' });
+  edit.update(doc(db, 'sync/catalog'), { revision: increment(1) });
+  await assertFails(edit.commit());
+  assert.deepEqual(await get(db, 'packages/pack-a'), archived);
   await Promise.all([run(db, { orderId, status: 'cancelado' }), run(adminDb(), { orderId, status: 'cancelado' })]);
   assert.equal((await get(db, 'products/air')).stock, 5);
   assert.equal((await get(db, 'products/braid')).stock, 5);

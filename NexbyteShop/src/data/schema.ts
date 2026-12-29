@@ -162,6 +162,13 @@ export const cmsProductSchema = productSchema.omit({ available: true }).extend({
   updatedAt: z.int().min(0).default(0)
 });
 
+// `pkg:<id>` identifica líneas de paquete sin poder colisionar con IDs de producto.
+const storedCartId = z.string().regex(/^(?:[a-zA-Z0-9_-]{1,100}|pkg:[a-zA-Z0-9_-]{1,100})$/)
+  .refine(id => !Object.hasOwn(Object.prototype, id));
+
+export const PACKAGE_CART_PREFIX = 'pkg:';
+export const packageCartId = (id: string) => PACKAGE_CART_PREFIX + id;
+
 export const orderComponentSchema = z.strictObject({
   productId,
   quantity: z.int().min(1).max(99)
@@ -170,13 +177,16 @@ export const orderComponentSchema = z.strictObject({
 // `packageId` y `components` snapshots solo existen en líneas de paquete.
 // Los pedidos históricos sin esos campos siguen siendo válidos.
 export const orderItemSchema = z.strictObject({
-  productId,
+  productId: storedCartId,
   name: text.max(120),
   price: z.int().min(0).max(999_999_999),
   quantity: z.int().min(1).max(999),
   packageId: productId.optional(),
   components: z.array(orderComponentSchema).max(6).optional()
 }).superRefine((item, ctx) => {
+  if (item.packageId ? item.productId !== packageCartId(item.packageId) : !productId.safeParse(item.productId).success) {
+    ctx.addIssue({ code: 'custom', message: 'Identificador de línea inconsistente.' });
+  }
   if (item.packageId) {
     if (!item.components?.length) {
       ctx.addIssue({ code: 'custom', message: 'El paquete requiere componentes.' });
@@ -224,13 +234,6 @@ export const STORAGE_VERSION = 1;
 
 const cartQuantity = z.int().min(1).max(99);
 const storedId = productId;
-// `pkg:<id>` identifica líneas de paquete sin poder colisionar con IDs de producto.
-const storedCartId = z.string().regex(/^(?:[a-zA-Z0-9_-]{1,100}|pkg:[a-zA-Z0-9_-]{1,100})$/)
-  .refine(id => !Object.hasOwn(Object.prototype, id));
-
-export const PACKAGE_CART_PREFIX = 'pkg:';
-export const packageCartId = (id: string) => PACKAGE_CART_PREFIX + id;
-
 export const cartStorageSchema = z.strictObject({
   version: z.literal(STORAGE_VERSION),
   items: z.record(storedCartId, cartQuantity)

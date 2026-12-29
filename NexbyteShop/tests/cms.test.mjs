@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { localCatalog } from '../src/data/catalogo.ts';
-import { orderSchema, parseCatalog } from '../src/data/schema.ts';
+import { orderItemSchema, orderSchema, parseCatalog } from '../src/data/schema.ts';
 import {
   buildStorefrontCatalog,
   computeOrderTotal,
@@ -185,4 +185,14 @@ test('precios en centavos y margen sobre venta, incluidos costo cero y pérdida'
   assert.deepEqual(productProfit(500, 600), { profit: -100, margin: -20 });
   assert.deepEqual(productProfit(500, 0), { profit: 500, margin: 100 });
   assert.deepEqual(productProfit(0, 500), { profit: -500, margin: null });
+});
+
+test('solo las líneas de paquete usan el prefijo reservado y deben coincidir con su paquete', () => {
+  const line = orderItemFromPackage(illustrativePackages[0]);
+  assert.deepEqual(orderItemSchema.parse(line), line);
+  assert.throws(() => orderItemSchema.parse({ ...line, productId: 'pkg:otro' }));
+  assert.throws(() => orderItemSchema.parse({ ...line, productId: 'air' }));
+  const { packageId, components, ...regular } = line;
+  assert.throws(() => orderItemSchema.parse(regular));
+  assert.doesNotThrow(() => orderItemSchema.parse({ ...regular, productId: 'air' }));
 });
