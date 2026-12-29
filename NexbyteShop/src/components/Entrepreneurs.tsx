@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import { Check, Minus, Plus, ShoppingCart, X } from 'lucide-react';
 import { MAX_RESALE_PRICE, type PublicPackage } from '../data/paquetes';
 import { packageCartId } from '../data/schema';
-import { readCatalog } from '../services/catalog';
+import { QuotePaused, readCatalog } from '../services/catalog';
 import { trackItems } from '../services/analytics';
 import { useShop } from '../stores/shop';
 import type { Product } from '../types/shop';
@@ -81,13 +81,16 @@ function Calculator({ projection, expenses, setExpenses }: {
   </div>;
 }
 
-function PackageDialog({ pkg, onClose }: { pkg: PublicPackage; onClose: () => void }) {
+function PackageDialog({ pkg, onClose, onRefresh }: { pkg: PublicPackage; onClose: () => void; onRefresh: (pkg: PublicPackage) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const products = useShop(state => state.catalog.products);
   const [resale, setResale] = useState<Record<string, string>>(() =>
     Object.fromEntries(pkg.items.map(item => [item.productId, centsInput(item.suggestedResalePrice)])));
   const [expenses, setExpenses] = useState('0.00');
   const [notice, setNotice] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [warning, setWarning] = useState('');
+  const published = useShop(state => state.catalog.packages.some(p => p.id === pkg.id && p.active && p.cta === 'contenido' && p.items.length > 0));
 
   useLayoutEffect(() => {
     const dialog = ref.current!;
@@ -105,6 +108,41 @@ function PackageDialog({ pkg, onClose }: { pkg: PublicPackage; onClose: () => vo
     expenses,
     (overrides, cents) => projectPackage(pkg, byId, overrides, cents)
   ), [pkg, byId, resale, expenses]);
+
+  async function quote() {
+    if (checking || !result.projection || result.error) return;
+    setChecking(true);
+    setNotice('');
+    setWarning('');
+    try {
+      const latest = await readCatalog(true);
+      if (!ref.current?.open) return;
+      const current = latest.packages.find(p => p.id === pkg.id && p.active && p.cta === 'contenido');
+      useShop.getState().setCatalog(latest);
+      if (!current || !current.items.length) return;
+      const namesChanged = current.items.some(item =>
+        latest.products.find(p => p.id === item.productId)?.name !== byId.get(item.productId)?.name);
+      const changed = current.price !== pkg.price || current.name !== pkg.name || namesChanged
+        || JSON.stringify(current.items) !== JSON.stringify(pkg.items);
+      if (changed) {
+        onRefresh(current);
+        setResale(Object.fromEntries(current.items.map(i => [i.productId, centsInput(i.suggestedResalePrice)])));
+        setWarning('Cambió el paquete. Revisa el precio, los productos y la reventa antes de cotizar de nuevo.');
+        return;
+      }
+      if (current.items.some(i => !latest.products.some(p => p.id === i.productId && p.available))) {
+        setWarning('Paquete agotado. Vuelve a consultar más tarde.');
+        return;
+      }
+      window.location.assign(chat(packageQuoteMessage(current, result.projection)));
+    } catch (error) {
+      setWarning(error instanceof QuotePaused
+        ? 'Cotizaciones en pausa mientras actualizamos el catálogo.'
+        : 'No pudimos verificar el paquete. Revisa tu conexión y vuelve a intentarlo.');
+    } finally {
+      setChecking(false);
+    }
+  }
 
   function addToCart() {
     if (!result.projection || result.error) return;
@@ -127,7 +165,7 @@ function PackageDialog({ pkg, onClose }: { pkg: PublicPackage; onClose: () => vo
     setNotice('Paquete agregado al carrito con su precio comercial (' + money(pkg.price) + ').');
   }
 
-  const missing = pkg.items.some(item => !byId.has(item.productId));
+  const missing = !published || !pkg.items.length || pkg.items.some(item => !byId.has(item.productId));
 
   return <dialog ref={ref} id="empDialog" aria-labelledby="empDialogTitle" className="empDetails"
     onCancel={onClose} onClick={e => {
@@ -138,7 +176,7 @@ function PackageDialog({ pkg, onClose }: { pkg: PublicPackage; onClose: () => vo
     <button className="x" aria-label="Cerrar" onClick={onClose}><X /></button>
     {missing
       ? <div className="empDialogBody"><h2 id="empDialogTitle">Paquete no disponible</h2>
-          <p>Faltan productos del catálogo para mostrar este paquete. Inténtalo más tarde.</p></div>
+          <p>Este paquete ya no está disponible. Consulta las demás opciones.</p></div>
       : <div className="empDialogBody">
         <small>Paquete {pkg.tagline}</small>
         <h2 id="empDialogTitle">Paquete {pkg.name} — {money(pkg.price)}</h2>
@@ -151,7 +189,7 @@ function PackageDialog({ pkg, onClose }: { pkg: PublicPackage; onClose: () => vo
               {result.projection && result.projection.lines.map(line => <tr key={line.product.id}>
                 <th scope="row">{line.product.name}</th>
                 <td>{line.quantity}</td>
-                <td><input aria-label={'Reventa unitaria de ' + line.product.name} type="text" inputMode="decimal"
+                <td><input disabled={checking} aria-label={'Reventa unitaria de ' + line.product.name} type="text" inputMode="decimal"
                   maxLength={10} value={resale[line.product.id] ?? ''}
                   onChange={e => setResale(current => ({ ...current, [line.product.id]: e.target.value }))} /></td>
                 <td>{money(line.subtotal)}</td>
@@ -165,13 +203,14 @@ function PackageDialog({ pkg, onClose }: { pkg: PublicPackage; onClose: () => vo
         </div>
         {result.error && <p role="alert" className="quoteNotice">{result.error}</p>}
         {result.projection && <Calculator projection={result.projection} expenses={expenses} setExpenses={setExpenses} />}
+        {warning && <p role="alert" className="quoteNotice">{warning}</p>}
         {notice && <p role="status" className="empNotice"><Check />{notice}{notice.includes('carrito') && <a href="/">Ver carrito</a>}</p>}
         <div className="empActions">
-          <button type="button" className="pill" disabled={!result.projection || !!result.error} onClick={addToCart}>
+          <button type="button" className="pill" disabled={checking || !result.projection || !!result.error} onClick={addToCart}>
             <ShoppingCart />Agregar al carrito
           </button>
-          {result.projection && !result.error && <a className="pill empWhatsapp" target="_blank" rel="noopener noreferrer"
-            href={chat(packageQuoteMessage(pkg, result.projection))}><WhatsApp />Cotizar por WhatsApp</a>}
+          {result.projection && !result.error && <button type="button" className="pill empWhatsapp"
+            disabled={checking} onClick={() => void quote()}><WhatsApp />{checking ? 'Verificando…' : 'Cotizar por WhatsApp'}</button>}
         </div>
       </div>}
   </dialog>;
@@ -334,7 +373,7 @@ export function Entrepreneurs() {
           <PackageQuote />
         </>}
     </main>
-    {status === 'ready' && active && <PackageDialog key={active.id} pkg={active} onClose={() => setActive(null)} />}
+    {status === 'ready' && active && <PackageDialog key={active.id} pkg={active} onRefresh={setActive} onClose={() => setActive(null)} />}
     <a className="float" target="_blank" rel="noopener noreferrer" data-contact href={chat(HERO_CONTACT)}
       aria-label="Contactar por WhatsApp" title="Contactar por WhatsApp"><WhatsApp /></a>
   </>;

@@ -49,8 +49,12 @@ test('hero, paquetes y ficha con calculadora de ganancias', async ({ page }) => 
   await page.locator('#empDialog input[placeholder="0.00"]').fill('abc');
   await expect(page.locator('#empDialog [role=alert]')).toContainText('gastos adicionales válidos');
   await page.locator('#empDialog input[placeholder="0.00"]').fill('0.00');
-  await expect(page.locator('#empDialog .empWhatsapp')).toHaveAttribute('href',
-    /wa\.me\/50379234059\?text=.*Paquete%20Emprendedor/);
+  const request = page.waitForRequest('https://wa.me/**');
+  await page.click('#empDialog .empWhatsapp');
+  const url = new URL((await request).url());
+  expect(url.pathname).toBe('/50379234059');
+  expect(url.searchParams.get('text')).toContain('Paquete Emprendedor ($35.00)');
+  expect(url.searchParams.get('text')).toContain('$61.00');
 });
 
 test('paquete de $35, dos paquetes ($70), combinación con producto y componentes protegidos', async ({ page }) => {
@@ -176,4 +180,27 @@ test('sin paquetes del CMS solo se puede cotizar la selección personalizada', a
     await expect(page.locator('main')).not.toContainText('$25');
     await expect(page.locator('.empHero a').first()).toHaveAttribute('href', '#arma-tu-paquete');
   }
+});
+
+test('la ficha revalida precio, composición, pausa y retiro antes de cotizar', async ({ page }) => {
+  const sent: string[] = [];
+  page.on('request', r => { if (r.url().startsWith('https://wa.me/')) sent.push(r.url()); });
+  await page.click('[data-package="emprendedor"]');
+  const pkg = structuredClone(illustrativePackages[1]);
+  pkg.price = 3900;
+  pkg.items[0].quantity = 4;
+  let revision = 2;
+  let packages = [pkg];
+  await page.route(firestoreRoute, r => respond(r, { ...localCatalog, revision, packages }));
+  await page.click('#empDialog .empWhatsapp');
+  await expect(page.locator('#empDialog [role=alert]')).toContainText('en pausa');
+  revision = 1;
+  await page.click('#empDialog .empWhatsapp');
+  await expect(page.locator('#empDialog [role=alert]')).toContainText('Cambió');
+  await expect(page.locator('#empDialogTitle')).toContainText('$39.00');
+  await expect(page.locator('#empDialog tbody tr').first().locator('td').first()).toHaveText('4');
+  packages = [];
+  await page.click('#empDialog .empWhatsapp');
+  await expect(page.locator('#empDialogTitle')).toHaveText('Paquete no disponible');
+  expect(sent).toHaveLength(0);
 });
