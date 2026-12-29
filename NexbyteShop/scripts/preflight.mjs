@@ -4,15 +4,16 @@ import { pathToFileURL } from 'node:url';
 import { loadEnv } from 'vite';
 import { validateBuildEnv } from './build-env.mjs';
 import { imageOrigin } from '../src/data/schema.ts';
+import { R2_PUBLIC_BASE } from './public-hosts.mjs';
 import { resolveWorkerOrigins } from './build-firebase-config.mjs';
 
 const json = file => JSON.parse(readFileSync(file, 'utf8'));
 // Solo en Node. Las variables privadas no se incorporan a la aplicación ni a Hosting.
 export function loadPreflightEnv(root = process.cwd()) {
-  return loadEnv('production', root, ['PUBLIC_', 'NEXBYTE_WORKER_ORIGIN', 'ADMIN_UID', 'ALLOWED_ORIGINS']);
+  return loadEnv('production', root, ['PUBLIC_', 'NEXBYTE_ALLOW_R2_DEV', 'NEXBYTE_WORKER_ORIGIN', 'ADMIN_UID', 'ALLOWED_ORIGINS']);
 }
 
-export function problems(env, rc, worker, template) {
+export function problems(env, rc, worker, template, warn = console.warn) {
   const errors = [];
   const project = 'nexbyteshop-5e1a1';
   const site = 'nexbyteshop';
@@ -28,10 +29,16 @@ export function problems(env, rc, worker, template) {
   }
   if (!worker.compatibility_flags?.includes('fetch_redirect_error')) errors.push('Falta fetch_redirect_error en el Worker.');
   const origins = resolveWorkerOrigins(env);
+  const isR2Dev = origin => /(^|\.)r2\.dev$/i.test(new URL(origin).hostname.replace(/\.$/, ''));
+  if (origins.some(isR2Dev)) errors.push('No añadas r2.dev a los orígenes del Worker.');
   for (const key of ['PUBLIC_R2_UPLOAD_URL', 'PUBLIC_R2_BASE']) {
     if (key === 'PUBLIC_R2_BASE' && !env[key]) continue;
     const origin = imageOrigin(env[key]);
-    if (!origin || !origins.includes(origin) || /\.r2\.dev$|\.test$|\.invalid$|localhost$/.test(origin)) {
+    if (key === 'PUBLIC_R2_BASE' && env[key] === R2_PUBLIC_BASE && env.NEXBYTE_ALLOW_R2_DEV === '1') {
+      warn('ADVERTENCIA: excepción temporal r2.dev para imágenes públicas. Los límites de solicitudes pueden interrumpir la carga.');
+      continue;
+    }
+    if (!origin || !origins.includes(origin) || isR2Dev(origin) || /\.test$|\.invalid$|localhost$/.test(origin)) {
       errors.push(key + ' requiere un origen HTTPS de imágenes aprobado para la CSP.');
     }
   }

@@ -184,3 +184,34 @@ test('preflight lee la configuración privada local y la CSP recibe solo el orig
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('solo el origen público exacto admite la excepción explícita de lectura y emite advertencia', async () => {
+  const { loadPreflightEnv, problems } = await import('../scripts/preflight.mjs');
+  const config = ['.firebaserc', 'workers/r2-upload/wrangler.jsonc', 'firebase.template.json']
+    .map(path => JSON.parse(readFileSync(join(repoRoot, path), 'utf8')));
+  const dir = mkdtempSync(join(tmpdir(), 'nex-r2-'));
+  try {
+    writeFileSync(join(dir, '.env.production.local'), 'NEXBYTE_ALLOW_R2_DEV=1\n');
+    const env = {
+      PUBLIC_FIREBASE_API_KEY: 'AIza' + 'x'.repeat(35), ADMIN_UID: 'fixture',
+      ALLOWED_ORIGINS: 'https://nexbyteshop.web.app', PUBLIC_R2_UPLOAD_URL: WORKER_ORIGINS[0],
+      PUBLIC_R2_BASE: R2_PUBLIC_BASE, NEXBYTE_ALLOW_R2_DEV: loadPreflightEnv(dir).NEXBYTE_ALLOW_R2_DEV
+    };
+    const warnings = [];
+    const check = patch => problems({ ...env, ...patch }, ...config, msg => warnings.push(msg));
+    assert.deepEqual(check({}), []);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /ADVERTENCIA.*r2\.dev/);
+    for (const patch of [
+      { NEXBYTE_ALLOW_R2_DEV: undefined }, { NEXBYTE_ALLOW_R2_DEV: 'true' },
+      { PUBLIC_R2_BASE: 'https://otro.r2.dev' }, { PUBLIC_R2_BASE: R2_PUBLIC_BASE + '/ruta' },
+      { PUBLIC_R2_UPLOAD_URL: R2_PUBLIC_BASE }, { NEXBYTE_WORKER_ORIGIN: 'https://otro.r2.dev' },
+      { ADMIN_UID: '' }, { ALLOWED_ORIGINS: '*' }
+    ]) assert.ok(check(patch).length);
+    const csp = buildCsp([], WORKER_ORIGINS);
+    assert.ok(csp.split(';').find(d => d.trim().startsWith('img-src ')).split(' ').includes(R2_PUBLIC_BASE));
+    assert.ok(!csp.includes('*.r2.dev'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
