@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const project = 'demo-nexbyteshop';
 const host = '127.0.0.1:8080';
 const root = 'projects/' + project + '/databases/(default)/documents';
-const collections = ['admins', 'categories', 'products', 'orders', 'movements', 'audit', 'catalogs', 'sync', 'quotes'];
+const collections = ['admins', 'categories', 'products', 'packages', 'orders', 'movements', 'audit', 'catalogs', 'sync', 'quotes'];
 
 export function requireEmulator(env = process.env) {
   if (env.GCLOUD_PROJECT !== project || env.FIRESTORE_EMULATOR_HOST !== host) {

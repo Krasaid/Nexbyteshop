@@ -79,3 +79,29 @@ test('respaldo, restauración, ensayo, migración y reversión exacta en emulado
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('el respaldo incluye paquetes privados activos y archivados y restaura todos sus campos', async () => {
+  const dir = mkdtempSync(tmpdir() + '/nexbyte-packages-');
+  const file = dir + '/packages.firestore-backup.json';
+  const before = fieldsOf(await snapshot());
+  const pkg = {
+    id: 'demo', name: 'Demo', price: 2500, tagline: 'Inicial', description: 'Paquete de prueba',
+    recommended: false, cta: 'contenido', active: true, archived: false, updatedAt: 1,
+    items: [{ productId: 'air', quantity: 2, suggestedResalePrice: 1500 }]
+  };
+  const data = {
+    ...before,
+    'packages/demo': pack(pkg),
+    'packages/old': pack({ ...pkg, id: 'old', active: false, archived: true })
+  };
+  try {
+    await commit(await snapshot(), data, true);
+    assert.equal((await run(['backup', '--file', file])).documents, Object.keys(data).length);
+    await commit(await snapshot(), {}, true);
+    await run(['restore', '--file', file, '--apply']);
+    assert.deepEqual(fieldsOf(await snapshot()), data);
+  } finally {
+    await commit(await snapshot(), before, true);
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
