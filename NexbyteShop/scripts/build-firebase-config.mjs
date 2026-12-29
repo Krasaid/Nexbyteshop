@@ -2,8 +2,9 @@
  * Genera `firebase.deploy.json` (ignorado en Git) a partir de `firebase.template.json`
  * y del HTML compilado en `dist/`. Sustituye `__CSP__` por la CSP real.
  *
- * Se ejecuta como `postbuild`; no lee `.env`.
+ * En postbuild se lee la lista explícita de orígenes adicionales.
  */
+import { loadEnv } from 'vite';
 import { imageOrigin } from '../src/data/schema.ts';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -34,7 +35,11 @@ export function extractInlineScriptHashes(html) {
   return hashes;
 }
 
-export function resolveWorkerOrigins(env = process.env) {
+export function originEnv(root = ROOT) {
+  return loadEnv('production', root, 'NEXBYTE_WORKER_ORIGIN');
+}
+
+export function resolveWorkerOrigins(env = originEnv()) {
   const extra = String(env.NEXBYTE_WORKER_ORIGIN || '').split(',');
   return [...new Set([...WORKER_ORIGINS, ...extra].map(imageOrigin).filter(Boolean))];
 }
@@ -81,7 +86,7 @@ export function findUnlistedHosts(distDir, allowedOrigins, warn = console.warn) 
   return [...unlisted];
 }
 
-export function generate({ root = ROOT, env = process.env, warn = console.warn } = {}) {
+export function generate({ root = ROOT, env = originEnv(root), warn = console.warn } = {}) {
   const templatePath = join(root, 'firebase.template.json');
   const templateText = readFileSync(templatePath, 'utf8');
   if (!templateText.includes('__CSP__')) throw new Error('firebase.template.json no contiene el marcador __CSP__.');

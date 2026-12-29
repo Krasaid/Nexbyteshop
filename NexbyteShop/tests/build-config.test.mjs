@@ -151,3 +151,36 @@ test('preflight rechaza destinos incorrectos, orígenes de desarrollo y secretos
   assert.ok(problems(env, {}, worker, template).length);
   assert.ok(problems(env, rc, {}, template).length);
 });
+
+test('preflight lee la configuración privada local y la CSP recibe solo el origen explícito', async () => {
+  const { loadPreflightEnv, problems } = await import('../scripts/preflight.mjs');
+  const { originEnv } = await import('../scripts/build-firebase-config.mjs');
+  const dir = mkdtempSync(join(tmpdir(), 'nex-preflight-'));
+  const json = path => JSON.parse(readFileSync(join(repoRoot, path), 'utf8'));
+  const config = [json('.firebaserc'), json('workers/r2-upload/wrangler.jsonc'), json('firebase.template.json')];
+  const keys = ['ADMIN_UID', 'ALLOWED_ORIGINS', 'PUBLIC_R2_BASE', 'NEXBYTE_WORKER_ORIGIN', 'PUBLIC_R2_UPLOAD_URL', 'PUBLIC_FIREBASE_API_KEY'];
+  const saved = new Map(keys.map(k => [k, process.env[k]]));
+  try {
+    for (const k of keys) delete process.env[k];
+    writeFileSync(join(dir, '.env.production.local'), [
+      'ADMIN_UID=fixture', 'ALLOWED_ORIGINS=https://nexbyteshop.web.app',
+      'PUBLIC_R2_BASE=https://img.example.org', 'PUBLIC_R2_UPLOAD_URL=https://worker.example.org',
+      'NEXBYTE_WORKER_ORIGIN=https://img.example.org,https://worker.example.org',
+      'PUBLIC_FIREBASE_API_KEY=AIza' + 'x'.repeat(35)
+    ].join('\n'));
+    const env = loadPreflightEnv(dir);
+    assert.deepEqual(problems(env, ...config), []);
+    const origins = originEnv(dir);
+    assert.ok(!('ADMIN_UID' in origins) && !('ALLOWED_ORIGINS' in origins));
+    assert.ok(resolveWorkerOrigins(origins).includes('https://img.example.org'));
+    assert.ok(problems({ ...env, PUBLIC_R2_BASE: 'https://pub.r2.dev',
+      NEXBYTE_WORKER_ORIGIN: env.NEXBYTE_WORKER_ORIGIN + ',https://pub.r2.dev' }, ...config)
+      .some(e => e.startsWith('PUBLIC_R2_BASE')));
+  } finally {
+    for (const [key, value] of saved) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

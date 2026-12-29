@@ -7,6 +7,11 @@ import { imageOrigin } from '../src/data/schema.ts';
 import { resolveWorkerOrigins } from './build-firebase-config.mjs';
 
 const json = file => JSON.parse(readFileSync(file, 'utf8'));
+// Solo en Node. Las variables privadas no se incorporan a la aplicación ni a Hosting.
+export function loadPreflightEnv(root = process.cwd()) {
+  return loadEnv('production', root, ['PUBLIC_', 'NEXBYTE_WORKER_ORIGIN', 'ADMIN_UID', 'ALLOWED_ORIGINS']);
+}
+
 export function problems(env, rc, worker, template) {
   const errors = [];
   const project = 'nexbyteshop-5e1a1';
@@ -45,7 +50,7 @@ export function problems(env, rc, worker, template) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const env = { ...loadEnv('production', process.cwd(), 'PUBLIC_'), ...process.env };
+  const env = { ...loadPreflightEnv(), ...process.env };
   const errors = problems(env, json('.firebaserc'), json('workers/r2-upload/wrangler.jsonc'), json('firebase.template.json'));
   const [major, minor] = process.versions.node.split('.').map(Number);
   if (major !== 24 || minor < 12) errors.push('Se requiere Node 24.12 o posterior de la rama 24.');
