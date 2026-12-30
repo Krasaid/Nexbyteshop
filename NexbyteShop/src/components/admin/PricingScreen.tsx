@@ -1,5 +1,5 @@
 import { useState, type SyntheticEvent } from 'react';
-import { Search } from 'lucide-react';
+import { Download, Search } from 'lucide-react';
 import type { CmsProduct } from '../../types/shop';
 import { dollars, money, normalize, resolveImage } from '../../utils/shop';
 import { productProfit, parseUnitPrice } from '../../services/cms-logic';
@@ -117,6 +117,22 @@ function PriceRow({ product, onSave, onNotify }: Omit<PricingProps, 'products'> 
   </form>;
 }
 
+function downloadPrices(products: Set<CmsProduct>) {
+  const rows = ['Nombre,Precio de compra (USD),Precio de venta (USD)'];
+  for (const product of products) {
+    const { costDollars, priceDollars } = priceFields(product);
+    // Evita que Excel interprete el nombre como una fórmula.
+    const name = product.name.replace(/^[\s\u0000-\u001f]*[=+@-]/, "'$&").replaceAll('"', '""');
+    rows.push(`"${name}",${costDollars},${priceDollars}`);
+  }
+  const file = new Blob(['\uFEFF', rows.join('\r\n'), '\r\n'], { type: 'text/csv;charset=utf-8' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = `NexbyteShop-precios-${new Date().toLocaleDateString('sv-SE', { timeZone: 'America/El_Salvador' })}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+}
+
 export function PricingScreen({ products, onSave, onNotify }: PricingProps) {
   const [search, setSearch] = useState('');
   const query = normalize(search);
@@ -127,12 +143,19 @@ export function PricingScreen({ products, onSave, onNotify }: PricingProps) {
       <p className="text-sm text-[#656863]">La ganancia bruta por unidad es la venta menos la compra, antes de otros gastos. El margen se calcula sobre la venta.</p>
       <p className="text-sm font-medium mt-1">Solo el precio de venta se muestra en la tienda. Guarda los cambios de cada producto.</p>
     </div>
-    <label className="relative block max-w-lg">
-      <Search className="w-4 h-4 text-[#656863] absolute left-3.5 top-1/2 -translate-y-1/2" />
-      <input type="search" value={search} onChange={e => setSearch(e.target.value)}
-        placeholder="Buscar por nombre o ID" aria-label="Buscar producto por nombre o ID"
-        className="w-full h-10 pl-10 pr-3 rounded-full bg-white border border-[#e5e6e3] text-sm" />
-    </label>
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <label className="relative block flex-1 max-w-lg">
+        <Search className="w-4 h-4 text-[#656863] absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <input type="search" value={search} onChange={e => setSearch(e.target.value)}
+          placeholder="Buscar por nombre o ID" aria-label="Buscar producto por nombre o ID"
+          className="w-full h-10 pl-10 pr-3 rounded-full bg-white border border-[#e5e6e3] text-sm" />
+      </label>
+      <button type="button" disabled={!matches.size} onClick={() => downloadPrices(matches)}
+        className="inline-flex items-center justify-center gap-2 rounded-full bg-[#131411] text-white h-10 px-5 text-sm font-semibold cursor-pointer disabled:opacity-40">
+        <Download className="w-4 h-4" aria-hidden="true" />Exportar CSV ({matches.size})
+      </button>
+    </div>
+    <p className="text-xs text-[#656863]">El CSV incluye los precios guardados de los productos que aparecen en la lista. Los costos pendientes quedan en blanco.</p>
     {!matches.size && <p>No hay productos que mostrar.</p>}
     {products.map(product => <div key={product.id} hidden={!matches.has(product)}>
       <PriceRow product={product} onSave={onSave} onNotify={onNotify} />

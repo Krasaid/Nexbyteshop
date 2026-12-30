@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 
 async function installMockBackend(page: Page) {
@@ -486,6 +487,19 @@ test('precios privados, margen y ganancia por unidad sin alterar el destacado', 
   await expect(row).toContainText('$5.25');
   await row.getByRole('button', { name: 'Guardar' }).click();
   await expect(row.getByRole('button', { name: 'Guardar' })).toBeDisabled();
+  const exportPrices = async () => {
+    const pending = page.waitForEvent('download');
+    await page.getByRole('button', { name: /Exportar CSV/ }).click();
+    const file = await pending;
+    expect(file.suggestedFilename()).toMatch(/^NexbyteShop-precios-\d{4}-\d{2}-\d{2}\.csv$/);
+    return readFile(await file.path(), 'utf8');
+  };
+  const header = '\uFEFFNombre,Precio de compra (USD),Precio de venta (USD)\r\n';
+  const saved = '"Audífonos Air Mini",7.25,12.50\r\n';
+  expect(await exportPrices()).toBe(header + saved + '"Cable USB-C a USB-C",,7.50\r\n');
+  await search.fill('air');
+  expect(await exportPrices()).toBe(header + saved);
+  await search.clear();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.click('[data-tab="products"]');
   await expect(page.getByTestId('cms-product-air')).toContainText('Destacado');
